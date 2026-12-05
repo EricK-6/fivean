@@ -1,0 +1,7 @@
+# local Python environment and datasets (large; rebuilt by setup.sh / training scripts)
+.venv*/
+data*/
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
