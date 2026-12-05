@@ -24,7 +24,7 @@ def main():
             print(f"epoch {ep:3d}/{eps}  loss {loss:.3f}  train acc {acc:.3f}", flush=True)
 
     r = train_asl(progress, epochs=args.epochs)
-    print(f"samples {r['n']}  val acc {r['val_acc']:.3f}  ({time.time() - t:.0f}s)")
+    print(f"samples {r['n']} ({r['rows']} rows)  val acc {r['val_acc']:.3f} on held-out samples  ({time.time() - t:.0f}s)")
     print("saved", ASL_MODEL)
 
 

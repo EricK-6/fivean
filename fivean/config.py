@@ -8,7 +8,7 @@ DATA = os.path.join(ROOT, "data.nosync")
 HAND_MODEL = os.path.join(MODELS, "hand_landmarker.task")
 ASL_MODEL = os.path.join(MODELS, "asl_mlp.pt")
 SKETCH_MODEL = os.path.join(MODELS, "sketch_cnn.pt")
-ASL_PUBLIC_DATA = os.path.join(DATA, "asl_public.npz")
+ASL_PUBLIC_DATA = os.path.join(DATA, "asl_aslnow.npz")  # built by tools/prepare_aslnow.py (MIT-licensed data)
 ASL_USER_DATA = os.path.join(DATA, "asl_user.npz")
 
 LETTERS = [chr(65 + i) for i in range(26)]  # A-Z (J and Z use their end pose)

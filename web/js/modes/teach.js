@@ -16,7 +16,7 @@ const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">"
 
 export class TeachMode {
   name = "Teach It Live";
-  emptyCaption = "Make one of your gestures and fivean will say its phrase.";
+  emptyCaption = "Make one of your signs and fivean will say its phrase.";
 
   constructor(app) {
     this.app = app;
@@ -39,16 +39,16 @@ export class TeachMode {
   wantsHandPrompt() { return this.state === "idle" && this.model !== null; }
 
   hint() {
-    if (this.state === "rec") return "Hold the gesture. Move a little closer, farther and sideways.";
+    if (this.state === "rec") return "Hold the sign. Move a little closer, farther and sideways.";
     if (this.state === "idle" && this.classes.length < 2) return this.classes.length
-      ? "Teach one more gesture to start (N)" : "Press Teach a gesture (N) to record your first one";
+      ? "Teach one more sign to start (N)" : "Press Teach a sign (N) to record your first one";
     return null;
   }
 
   pipeline() {
     return ["The camera finds 21 points on your hand, about 30 times a second.",
       `The last ${T} frames become 441 numbers: your pose, and how it moved.`,
-      "A small neural network, trained right here in your browser, scores each of your gestures."];
+      "A small neural network, trained right here in your browser, scores each of your signs."];
   }
 
   // ---------------------------------------------------------------- storage
@@ -98,25 +98,25 @@ export class TeachMode {
     if (!this.classes.length) {
       p.innerHTML = `
         <section>
-          <h2>Teach a gesture</h2>
+          <h2>Teach a sign</h2>
           <ol class="steps">
-            <li>Press Teach a gesture, then hold a hand pose for 4 seconds. A wave or other movement works too.</li>
+            <li>Press Teach a sign, then hold a hand pose for 4 seconds. A wave or other movement works too.</li>
             <li>Type the phrase it should say, or pick one.</li>
             <li>Teach at least one more. Then make any of them, and fivean says its phrase.</li>
           </ol>
-          <div class="actions"><button class="btn btn-ink" id="t-new" ${busy ? "disabled" : ""}>Teach a gesture <kbd>N</kbd></button></div>
+          <div class="actions"><button class="btn btn-ink" id="t-new" ${busy ? "disabled" : ""}>Teach a sign <kbd>N</kbd></button></div>
         </section>`;
     } else {
       const used = new Set(this.classes.map((c) => c.name));
       p.innerHTML = `
         <section>
-          <h2>Your gestures</h2>
+          <h2>Your signs</h2>
           <ul class="gestures">${this.classes.map((c, i) => `
             <li data-i="${i}" class="${i === this.selected ? "sel" : ""}" title="${c.segments.reduce((s, x) => s + x.length / FEAT, 0)} frames recorded">
               <span class="n">${i + 1}</span>
-              <input value="${esc(c.name)}" maxlength="40" aria-label="Phrase for gesture ${i + 1}">
+              <input value="${esc(c.name)}" maxlength="40" aria-label="Phrase for sign ${i + 1}">
               <span class="row-tools">
-                <button class="btn btn-ghost btn-icon" data-act="more" title="Record more of this gesture (A)" aria-label="Record more of ${esc(c.name)}">${icons.record}</button>
+                <button class="btn btn-ghost btn-icon" data-act="more" title="Record more of this sign (A)" aria-label="Record more of ${esc(c.name)}">${icons.record}</button>
                 <button class="btn btn-ghost btn-icon" data-act="del" title="Delete" aria-label="Delete ${esc(c.name)}">${icons.close}</button>
               </span>
               <span class="conf"></span>
@@ -125,13 +125,13 @@ export class TeachMode {
           ${this.naming >= 0 ? `<div class="phrases" aria-label="Suggested phrases">${PHRASES.filter((x) => !used.has(x)).slice(0, 8)
             .map((x) => `<button data-phrase="${x}">${x}</button>`).join("")}</div>` : ""}
           <div class="actions">
-            <button class="btn btn-ink" id="t-new" ${busy || full ? "disabled" : ""}>Teach a gesture <kbd>N</kbd></button>
+            <button class="btn btn-ink" id="t-new" ${busy || full ? "disabled" : ""}>Teach a sign <kbd>N</kbd></button>
           </div>
           <p class="train-status" id="t-status">${esc(this.statusText())}</p>
         </section>
         <section>
-          <button class="btn btn-ghost btn-danger" id="t-reset" style="margin-left:-16px">Delete all gestures</button>
-          <p class="note">Your gestures are saved in this browser only.</p>
+          <button class="btn btn-ghost btn-danger" id="t-reset" style="margin-left:-16px">Delete all signs</button>
+          <p class="note">Your signs are saved in this browser only.</p>
         </section>`;
     }
     p.querySelector("#t-new").onclick = () => this.newGesture();
@@ -152,7 +152,7 @@ export class TeachMode {
       if (reset.dataset.armed) { this.deleteAll(); return; }
       reset.dataset.armed = "1";
       reset.textContent = "Click again to delete all";
-      setTimeout(() => { if (reset.isConnected) { delete reset.dataset.armed; reset.textContent = "Delete all gestures"; } }, 3000);
+      setTimeout(() => { if (reset.isConnected) { delete reset.dataset.armed; reset.textContent = "Delete all signs"; } }, 3000);
     };
   }
 
@@ -166,13 +166,13 @@ export class TeachMode {
 
   statusText() {
     if (this.status) return this.status;
-    if (this.classes.length < 2) return "Teach one more gesture so fivean can tell them apart.";
-    return this.model ? "Ready. Make one of your gestures." : "";
+    if (this.classes.length < 2) return "Teach one more sign so fivean can tell them apart.";
+    return this.model ? "Ready. Make one of your signs." : "";
   }
 
   rename(i, value) {
     if (i < 0 || !this.classes[i]) return;
-    this.classes[i].name = value.trim() || `Gesture ${i + 1}`;
+    this.classes[i].name = value.trim() || `Sign ${i + 1}`;
     if (i === this.naming) this.naming = -1;
     this.save();
     this.render();
@@ -182,7 +182,7 @@ export class TeachMode {
   newGesture() {
     if (this.state !== "idle" || this.classes.length >= MAX_GESTURES) return;
     const used = new Set(this.classes.map((c) => c.name));
-    const name = PHRASES.find((n) => !used.has(n)) ?? `Gesture ${this.classes.length + 1}`;
+    const name = PHRASES.find((n) => !used.has(n)) ?? `Sign ${this.classes.length + 1}`;
     this.classes.push({ name, segments: [] });
     this.selected = this.classes.length - 1;
     this.isNew = true;
@@ -244,7 +244,7 @@ export class TeachMode {
     this.save();
     this.render();
     this.app.caption("", { quiet: true });
-    this.app.toast("Deleted all gestures");
+    this.app.toast("Deleted all signs");
   }
 
   // ---------------------------------------------------------------- training
@@ -254,7 +254,7 @@ export class TeachMode {
     this.history = [];
     this.render();
     const t0 = performance.now();
-    const busy = (f) => this.app.center(`<div class="busy">Learning your gestures<div class="line"><i style="width:${Math.round(f * 100)}%"></i></div></div>`);
+    const busy = (f) => this.app.center(`<div class="busy">Learning your signs<div class="line"><i style="width:${Math.round(f * 100)}%"></i></div></div>`);
     busy(0);
     try {
       const res = await trainGestures(this.classes, {
@@ -271,7 +271,7 @@ export class TeachMode {
       this.model = res.model;
       const secs = (performance.now() - t0) / 1000;
       this.trainInfo = { secs, windows: res.windows, params: res.model.countParams(), acc: res.acc };
-      this.status = `Learned ${this.classes.length} gestures in ${secs.toFixed(1)} seconds. Make one to hear it.`;
+      this.status = `Learned ${this.classes.length} signs in ${secs.toFixed(1)} seconds. Make one to hear it.`;
     } catch (e) {
       console.error(e);
       this.status = "";
@@ -291,7 +291,7 @@ export class TeachMode {
 
     if (this.state === "countdown") {
       const name = esc(this.classes[this.selected].name);
-      const verb = this.isNew ? "Get ready to show a new gesture" : `Get ready to show <b>${name}</b>`;
+      const verb = this.isNew ? "Get ready to show a new sign" : `Get ready to show <b>${name}</b>`;
       this.app.center(`<div class="countdown"><div class="count">${Math.max(1, Math.ceil(COUNTDOWN - elapsed))}</div><p class="label">${verb}</p></div>`);
       if (elapsed >= COUNTDOWN) {
         this.state = "rec";
@@ -405,6 +405,6 @@ export class TeachMode {
     const i = this.trainInfo;
     this.xInfo.textContent = i
       ? `${(i.params / 1000).toFixed(0)}k parameters, learned from scratch in ${i.secs.toFixed(1)} seconds on ${i.windows} snippets of your hand. Nothing left this browser.`
-      : "Teach two gestures to see the network learn.";
+      : "Teach two signs to see the network learn.";
   }
 }

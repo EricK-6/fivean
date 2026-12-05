@@ -89,12 +89,13 @@ def export_asl():
     w, b = fold_linear(model.head)
     tensors += [("head_w", w), ("head_b", b)]
     d = np.load(ASL_PUBLIC_DATA)
-    pick = np.random.default_rng(1).choice(len(d["X"]), 4, replace=False)
+    pick = np.random.default_rng(1).choice(len(d["X"]), 6, replace=False)
     ref = d["X"][pick].astype(np.float32)
     with torch.no_grad():
         probs = torch.softmax(model(torch.from_numpy(ref)), 1).numpy()
     write("asl_mlp", tensors, {
         "classes": ck["classes"], "val_acc": ck.get("val_acc"), "n_samples": ck.get("n_samples"),
+        "dataset": ck.get("dataset"),
         "glyphs": np.asarray(ck["glyphs"]).round(3).tolist(),  # most typical training pose per letter
         "test": {"input": ref.round(6).tolist(), "probs": probs.round(6).tolist(),
                  "labels": [ck["classes"][i] for i in d["y"][pick]]}})

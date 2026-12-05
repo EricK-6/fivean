@@ -64,7 +64,7 @@ export class SignMode {
     ] : [
       "The camera finds 21 points on your hand.",
       "They become 63 numbers that ignore where your hand is and how big it looks.",
-      `A neural network trained on ${this.app.asl.nSamples.toLocaleString()} fingerspelled letters scores all 26.`,
+      `A neural network trained on ${this.app.asl.nSamples.toLocaleString()} letters signed into webcams scores all 26.`,
       "Hold a letter steady and it's typed. Lower your hand to end the word.",
     ];
   }
@@ -457,7 +457,7 @@ export class SignMode {
     const mine = this.memory[this.lang].letters().length;
     this.xInfo.textContent = nz
       ? `Vowels come from geometry, not training. ${mine ? `${mine} letter${mine > 1 ? "s" : ""} you taught are` : "Letters you teach are"} matched against your own examples. NZSL support is a beta.`
-      : `${(a.nParams / 1000).toFixed(0)}k parameters, trained in PyTorch on ${a.nSamples.toLocaleString()} hand poses from public ASL photo sets. Right ${Math.round(a.valAcc * 100)}% of the time on poses it never saw.${mine ? ` ${mine} letter${mine > 1 ? "s" : ""} you recorded are matched directly.` : ""}`;
+      : `${(a.nParams / 1000).toFixed(0)}k parameters, trained in PyTorch on ${a.nSamples.toLocaleString()} letters that several people signed into webcams (the ASLNow! dataset, MIT License). Right ${Math.round(a.valAcc * 100)}% of the time on held-out samples; expect less for hands unlike theirs, which is what recording your own letters is for.${mine ? ` ${mine} letter${mine > 1 ? "s" : ""} you recorded are matched directly.` : ""}`;
   }
 }
 

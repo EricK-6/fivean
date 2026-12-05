@@ -22,27 +22,38 @@ def save_user_data(X, y):
     np.savez_compressed(ASL_USER_DATA, X=X, y=y)
 
 
+VARIANTS = 4  # rows per ASLNow sample: 2 aspect ratios x (as recorded, mirrored)
+CHART_VARIANT = 3  # 16:9, mirrored: how a right hand looks in fivean's selfie view
+
+
 def build_dataset():
-    parts_X, parts_y = [], []
+    """Rows, labels and groups (rows from the same original sample share a group)."""
+    parts_X, parts_y, parts_g = [], [], []
     if os.path.exists(ASL_PUBLIC_DATA):
         d = np.load(ASL_PUBLIC_DATA)
         parts_X.append(d["X"])
         parts_y.append(d["y"])
+        parts_g.append(d["group"])
     Xu, yu = load_user_data()
-    for _ in range(USER_WEIGHT if len(Xu) else 0):
+    start = (parts_g[0].max() + 1) if parts_g else 0
+    for k in range(USER_WEIGHT if len(Xu) else 0):
         parts_X.append(Xu)
         parts_y.append(yu)
+        parts_g.append(start + np.arange(len(Xu)))  # copies of a recording share its group
     if not parts_X:
-        raise RuntimeError("No ASL data found. Run tools/extract_asl_landmarks.py or record letters.")
-    return np.concatenate(parts_X).astype(np.float32), np.concatenate(parts_y).astype(np.int64)
+        raise RuntimeError("No ASL data found. Run tools/prepare_aslnow.py or record letters.")
+    return (np.concatenate(parts_X).astype(np.float32), np.concatenate(parts_y).astype(np.int64),
+            np.concatenate(parts_g).astype(np.int64))
 
 
 def train_asl(progress=None, epochs=60, val_frac=0.1, seed=0):
-    X, y = build_dataset()
+    X, y, g = build_dataset()
     rng = np.random.default_rng(seed)
-    perm = rng.permutation(len(X))
-    n_val = int(len(X) * val_frac)
-    va, tr = perm[:n_val], perm[n_val:]
+    groups = np.unique(g)
+    val_groups = rng.choice(groups, int(len(groups) * val_frac), replace=False)
+    is_val = np.isin(g, val_groups)  # whole samples held out: no variant of one leaks into training
+    va, tr = np.where(is_val)[0], np.where(~is_val)[0]
+    n_val = len(va)
     model = LandmarkMLP(len(LETTERS))
     train_acc = train_classifier(model, X[tr], y[tr], epochs=epochs, lr=3e-3, batch=256,
                                  progress=progress, seed=seed)
@@ -50,10 +61,13 @@ def train_asl(progress=None, epochs=60, val_frac=0.1, seed=0):
         pred = model(torch.from_numpy(X[va])).argmax(1).numpy()
     val_acc = float((pred == y[va]).mean()) if n_val else float("nan")
     emap = embedding_map(model, X, y, len(LETTERS))
+    n_public = len(np.unique(g[: len(X) - USER_WEIGHT * len(load_user_data()[0])]))
+    chart = np.arange(len(X)) % VARIANTS == CHART_VARIANT
     torch.save({"state": model.state_dict(), "classes": LETTERS, "val_acc": val_acc,
-                "train_acc": train_acc, "n_samples": len(X), "map": emap,
-                "glyphs": letter_glyphs(X, y)}, ASL_MODEL)
-    return {"val_acc": val_acc, "train_acc": train_acc, "n": len(X)}
+                "train_acc": train_acc, "n_samples": n_public, "n_rows": len(X), "map": emap,
+                "dataset": "ASLNow! (sid220/asl-now-fingerspelling, MIT License)",
+                "glyphs": letter_glyphs(X[chart], y[chart])}, ASL_MODEL)
+    return {"val_acc": val_acc, "train_acc": train_acc, "n": n_public, "rows": len(X)}
 
 
 def letter_glyphs(X, y):
@@ -76,5 +90,5 @@ def load_asl():
     model.eval()
     if "glyphs" not in ck and os.path.exists(ASL_PUBLIC_DATA):
         d = np.load(ASL_PUBLIC_DATA)
-        ck["glyphs"] = letter_glyphs(d["X"], d["y"])
+        ck["glyphs"] = letter_glyphs(d["X"][CHART_VARIANT::VARIANTS], d["y"][CHART_VARIANT::VARIANTS])
     return model, ck

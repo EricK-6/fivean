@@ -1,4 +1,4 @@
-// The ASL letter network (Sign Alphabet), trained in PyTorch on 9,794 hand poses
+// The ASL letter network (Sign Alphabet), trained in PyTorch on the ASLNow! webcam dataset (MIT)
 // (train/train_asl.py) and exported by tools/export_web.py with BatchNorm folded in.
 // 63 → 256 → 256 → 64 → 26, GELU. Plain JavaScript: about 100k multiply-adds per frame.
 

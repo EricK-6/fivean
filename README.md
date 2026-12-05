@@ -6,11 +6,19 @@ your device.
 
 **Try it in your browser: https://erick-6.github.io/fivean/** (laptop with a webcam; Chrome, Edge or Safari)
 
+![fivean start page: "Say it with your hands." next to a hand drawn in blue lines](docs/start.jpg)
+
 ## Web app
+
+| Sign Alphabet | Teach It Live | Air Draw |
+|---|---|---|
+| ![Fingerspelling O completes the word HELLO in the caption](docs/sign-alphabet.jpg) | ![A taught sign is recognized and its phrase, I need help, is captioned](docs/teach-it-live.jpg) | ![A sun drawn in the air is recognized; How it works shows the network's input and feature maps](docs/air-draw.jpg) |
+
+<sub>Screenshots use hand skeletons on a blank camera feed. NZSL beta: ![Pointing at the index fingertip types the NZSL vowel E](docs/sign-nzsl.jpg)</sub>
 
 | Mode | What it does | How it works |
 |------|--------------|--------------|
-| **1 Sign Alphabet** | Fingerspell in **ASL**, or **NZSL (beta)**. Hold a letter until its underline fills to type it; lower your hand to end a word, which is spoken. Enter speaks the sentence, Tab completes a word. | ASL: an MLP (63→256→256→64→26) trained in PyTorch on 9,794 hand poses (95% validation accuracy), run in plain JavaScript. NZSL uses the two-handed British manual alphabet: vowels are detected from geometry (which fingertip of the open hand the index finger touches); other letters are taught by each signer and matched against their own examples. In both languages you can record your own version of any letter. |
+| **1 Sign Alphabet** | Fingerspell in **ASL**, or **NZSL (beta)**. Hold a letter until its underline fills to type it; lower your hand to end a word, which is spoken. Enter speaks the sentence, Tab completes a word. | ASL: an MLP (63→256→256→64→26) trained in PyTorch on 2,122 letters that several people signed into webcams ([ASLNow!](https://huggingface.co/datasets/sid220/asl-now-fingerspelling), MIT License), run in plain JavaScript. 98.7% on held-out samples; expect less for hands unlike the dataset's, which is what recording your own letters fixes. NZSL uses the two-handed British manual alphabet: vowels are detected from geometry (which fingertip of the open hand the index finger touches); other letters are taught by each signer and matched against their own examples. In both languages you can record your own version of any letter. |
 | **2 Teach It Live** | Teach your own signs and give each a phrase ("I need help", "Water"). Make the sign and fivean captions and says the phrase. | A 65k-parameter neural network trained from scratch in the browser, in about a second, on the frames you recorded. Signs are saved in your browser. |
 | **3 Air Draw** | Pinch to draw in the air; the app guesses the sketch, captions it and says it. Press G for a timed challenge. | CNN trained in PyTorch on 312k Google Quick, Draw! sketches (26 classes, 95.3% validation accuracy), exported to TensorFlow.js. |
 
@@ -40,7 +48,7 @@ The original Python + PyTorch + OpenCV app, with four demos and offline training
 
 | Key | Demo | What the audience sees | The deep learning inside |
 |-----|------|-----------------------|--------------------------|
-| 1 | **Sign Language** | Fingerspell ASL letters. They're typed into a sentence and spoken aloud. | MLP (63→256→256→64→26) trained on about 10k hand poses from public ASL photo datasets. |
+| 1 | **Sign Language** | Fingerspell ASL letters. They're typed into a sentence and spoken aloud. | Same ASL network as the web app (ASLNow! webcam data). |
 | 2 | **Teach It Live** | A volunteer invents 2+ gestures (static or moving). The network learns them in seconds. | GRU sequence model trained from scratch on the laptop, with a live loss curve. |
 | 3 | **Air Draw** | Pinch to draw in the air. The AI guesses the sketch. Press G for a timed challenge. | CNN trained on 312k Google Quick, Draw! sketches (26 classes). |
 | 4 | **Rock Paper Scissors** | Play against an AI that learns your habits. Press C for "cheat mode". | GRU predicts your next move from your history and fine-tunes after every round. |
@@ -149,19 +157,32 @@ fivean/
   ui.py         system-font text, panels, bars, rings, hand drawing
   modes/        sign.py, teach.py, draw.py, rps.py
 train/          train_asl.py, train_sketch.py
-tools/          extract_asl_landmarks.py (photos -> landmarks)
+tools/          prepare_aslnow.py (dataset -> features), export_web.py (PyTorch -> web)
 tests/          selftest.py (headless end-to-end test, no camera needed)
 ```
 
 ## Retraining from scratch
 
 ```bash
-.venv.nosync/bin/python tools/extract_asl_landmarks.py   # needs data.nosync/raw/*.parquet (see below)
-.venv.nosync/bin/python train/train_asl.py               # ~30 s
+.venv.nosync/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('sid220/asl-now-fingerspelling', repo_type='dataset', local_dir='data.nosync/raw/aslnow')"
+.venv.nosync/bin/python tools/prepare_aslnow.py         # landmarks -> features (aspect + mirror variants)
+.venv.nosync/bin/python train/train_asl.py               # ~10 s
 .venv.nosync/bin/python train/train_sketch.py            # downloads ~245 MB, ~10 min on M-series GPU
-.venv.nosync/bin/python tests/selftest.py --shots /tmp/fivean_shots
+.venv.nosync/bin/python tools/export_web.py              # update the web app's models
 ```
 
-ASL photo sources (Hugging Face): `Marxulia/asl_sign_languages_alphabets_v03` and
-`Hemg/sign_language_dataset`, both saved as `data.nosync/raw/{marx,hemg}/train.parquet`.
-Sketches: Google Quick, Draw! dataset (CC BY 4.0).
+`tests/selftest.py` drives the desktop app headlessly; it needs a folder of hand photos for
+input, which isn't included in this repository.
+
+## Licenses and credits
+
+fivean's own code is MIT licensed (see [LICENSE](LICENSE)). It builds on:
+
+| What | Source | License |
+|---|---|---|
+| ASL letter training data | [ASLNow!](https://huggingface.co/datasets/sid220/asl-now-fingerspelling) by sid220 | MIT |
+| Sketch training data | [Quick, Draw!](https://github.com/googlecreativelab/quickdraw-dataset) by Google | CC BY 4.0 |
+| Hand tracking | [MediaPipe](https://github.com/google-ai-edge/mediapipe) hand landmarker (`web/vendor/`, `models/hand_landmarker.task`) | Apache 2.0 |
+| In-browser CNN | [TensorFlow.js](https://github.com/tensorflow/tfjs) (`web/vendor/`) | Apache 2.0 |
+| Fonts | [Newsreader](https://github.com/productiontype/Newsreader), [Instrument Sans](https://github.com/Instrument/instrument-sans) (`web/fonts/`) | SIL OFL 1.1 |
+| NZSL alphabet reference | [NZSL Online](https://www.nzsl.nz/alphabet), linked, not copied | — |

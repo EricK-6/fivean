@@ -1,11 +1,11 @@
-// A real open-palm pose (MediaPipe landmarks from a public dataset photo),
-// fitted to a 100-unit box. Drawn as the fivean illustration.
+// An open palm, drawn by hand as 21 points in MediaPipe's landmark order,
+// in a 100-unit box. The fivean illustration, and the base hand for NZSL vowels.
 export const OPEN_HAND = [
-  [39.4, 98.07], [58.62, 88.54], [76.06, 71.35], [89.51, 57.58], [100.0, 46.65],
-  [57.16, 47.98], [61.49, 27.65], [63.12, 14.65], [64.2, 3.4],
-  [43.85, 46.44], [41.83, 24.43], [40.98, 10.99], [39.93, 0.0],
-  [31.7, 50.55], [27.87, 30.63], [26.35, 18.1], [24.61, 7.25],
-  [21.33, 58.76], [11.68, 46.61], [5.15, 37.65], [0.0, 29.06],
+  [42, 98], [58, 90], [73, 77], [85, 64], [95, 53],
+  [58, 49], [63, 30], [65, 17], [66, 6],
+  [45, 46], [44, 25], [43.5, 12], [43, 1],
+  [32, 49.5], [28.5, 30], [26.5, 18], [25, 8],
+  [21.5, 57], [13, 45], [8, 36.5], [4, 28],
 ];
 
 // Drawing order: palm first, then each finger from the knuckle out, like a pen would.
