@@ -1,17 +1,18 @@
 # fivean
 
-Communicate with your hands: fivean turns air drawings and your own gestures into
-captions and speech, using computer vision and neural networks that run entirely on
+Communicate with your hands: fivean turns fingerspelling, your own signs and air drawings
+into captions and speech, using computer vision and neural networks that run entirely on
 your device.
 
 **Try it in your browser: https://erick-6.github.io/fivean/** (laptop with a webcam; Chrome, Edge or Safari)
 
 ## Web app
 
-| Demo | What it does | The deep learning inside |
-|------|--------------|--------------------------|
-| **Air Draw** | Pinch to draw in the air; the app guesses the sketch, captions it and says it. Press G for a timed challenge. | CNN trained in PyTorch on 312k Google Quick, Draw! sketches (26 classes, 95.3% validation accuracy), exported to TensorFlow.js. |
-| **Teach It Live** | Record your own gestures and name each with a phrase ("I need help", "Water"). Whenever you make a gesture, the phrase is captioned and spoken. | A 65k-parameter neural network trained from scratch in the browser, in about a second, on the frames you recorded. Gestures are saved in your browser. |
+| Mode | What it does | How it works |
+|------|--------------|--------------|
+| **1 Sign Alphabet** | Fingerspell in **ASL**, or **NZSL (beta)**. Hold a letter until its underline fills to type it; lower your hand to end a word, which is spoken. Enter speaks the sentence, Tab completes a word. | ASL: an MLP (63→256→256→64→26) trained in PyTorch on 9,794 hand poses (95% validation accuracy), run in plain JavaScript. NZSL uses the two-handed British manual alphabet: vowels are detected from geometry (which fingertip of the open hand the index finger touches); other letters are taught by each signer and matched against their own examples. In both languages you can record your own version of any letter. |
+| **2 Teach It Live** | Teach your own signs and give each a phrase ("I need help", "Water"). Make the sign and fivean captions and says the phrase. | A 65k-parameter neural network trained from scratch in the browser, in about a second, on the frames you recorded. Signs are saved in your browser. |
+| **3 Air Draw** | Pinch to draw in the air; the app guesses the sketch, captions it and says it. Press G for a timed challenge. | CNN trained in PyTorch on 312k Google Quick, Draw! sketches (26 classes, 95.3% validation accuracy), exported to TensorFlow.js. |
 
 - **Captions first:** whatever your hands say appears as a large caption under the camera and is spoken aloud. Press **S** to show it full screen to the person you're talking with.
 - **Private:** video and all models stay in the browser. Fonts and libraries are bundled, so the page makes no third-party requests.
@@ -28,7 +29,10 @@ GitHub Actions publishes it to GitHub Pages on every push to `main`. To run it l
 cd web && python3 -m http.server 8000    # then open http://localhost:8000
 ```
 
-To update the Air Draw model after retraining: `python tools/export_web.py`.
+To update the web models after retraining (`train/train_sketch.py`, `train/train_asl.py`): `python tools/export_web.py`.
+
+NZSL support is a beta. NZSL fingerspelling is mostly used for names of people and places; the
+full alphabet is on [NZSL Online](https://www.nzsl.nz/alphabet).
 
 ## Desktop app (Python)
 

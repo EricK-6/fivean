@@ -4,7 +4,12 @@ import { readPalette } from "./draw2d.js";
 import { HAND_DRAW_SECONDS, handSVG } from "./handpose.js";
 import { MARK, icons } from "./icons.js";
 import { DrawMode } from "./modes/draw.js";
+import { SignMode } from "./modes/sign.js";
 import { TeachMode } from "./modes/teach.js";
+
+const MODE_IDS = ["sign", "teach", "draw"];
+/** Saved mode: an id, or a number from before Sign Alphabet existed (0 was Air Draw, 1 Teach It Live). */
+const savedMode = (v) => Math.max(0, MODE_IDS.indexOf(typeof v === "number" ? ["draw", "teach"][v] : v));
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -63,18 +68,18 @@ class App {
       say("Waiting for camera permission…");
       await this.openCamera(store.get("fivean.camera", null));
       say("Loading hand tracking. The first time takes a few seconds…");
-      const [tf, { Tracker }, { SketchNet }] = await Promise.all([
-        import("../vendor/tf.fesm.min.js"), import("./tracker.js"), import("./sketchnet.js")]);
+      const [tf, { Tracker }, { SketchNet }, { AslNet }] = await Promise.all([
+        import("../vendor/tf.fesm.min.js"), import("./tracker.js"), import("./sketchnet.js"), import("./aslnet.js")]);
       this.tf = tf;
       await tf.setBackend("webgl").catch(() => tf.setBackend("cpu"));
       await tf.ready();
-      [this.tracker, this.sketch] = await Promise.all([Tracker.create("."), SketchNet.load(tf, "models"),
-        document.fonts.load("500 30px Newsreader")]);
-      this.modes = [new DrawMode(this), new TeachMode(this)];
+      [this.tracker, this.sketch, this.asl] = await Promise.all([Tracker.create("."), SketchNet.load(tf, "models"),
+        AslNet.load("models"), document.fonts.load("500 30px Newsreader")]);
+      this.modes = [new SignMode(this), new TeachMode(this), new DrawMode(this)];
       this.renderTabs();
       $("#start").hidden = true;
       $("#app").hidden = false;
-      this.switchMode(store.get("fivean.mode", 0), true);
+      this.switchMode(savedMode(store.get("fivean.mode", "sign")), true);
       await this.listCameras();
       requestAnimationFrame((t) => this.loop(t));
     } catch (e) {
@@ -142,7 +147,7 @@ class App {
     requestAnimationFrame((t) => this.loop(t));
     if (this.video.readyState < 2 || this.video.currentTime === this.lastVideoTime) return;
     this.lastVideoTime = this.video.currentTime;
-    const dt = Math.min((now - this.last) / 1000, 0.1);
+    const dt = Math.min((now - this.last) / 1000, 0.25); // capped so a paused tab doesn't jump timers
     this.last = now;
     this.fps = this.fps ? 0.9 * this.fps + 0.1 / Math.max(dt, 1e-3) : 1 / Math.max(dt, 1e-3);
 
@@ -190,7 +195,7 @@ class App {
     if (!first && i === this.modeIdx) return;
     if (!first) this.mode.unmount?.();
     this.modeIdx = i;
-    store.set("fivean.mode", i);
+    store.set("fivean.mode", MODE_IDS[i]);
     this.center(null);
     this.recording(false);
     this.progress(null);
@@ -205,7 +210,7 @@ class App {
 
   placeThumb() {
     const tab = $("#tabs").querySelectorAll("button")[this.modeIdx];
-    const thumb = $(".seg-thumb");
+    const thumb = $("#tabs .seg-thumb");
     thumb.style.width = `${tab.offsetWidth}px`;
     thumb.style.transform = `translateX(${tab.offsetLeft}px)`;
   }
@@ -221,14 +226,18 @@ class App {
   }
 
   // ---------------------------------------------------------------- what the user sees and hears
-  caption(text, { quiet = false } = {}) {
+  /** quiet: update in place (typing) instead of moving the old line up. typing: show a cursor. */
+  caption(text, { quiet = false, typing = false } = {}) {
     const now = $("#caption");
+    now.classList.toggle("typing", typing);
     if (text === now.textContent) return;
     if (now.textContent && !quiet) $("#caption-prev").textContent = now.textContent;
     now.textContent = text;
     now.classList.remove("new");
-    void now.offsetWidth; // restart the entrance animation
-    if (text) now.classList.add("new");
+    if (text && !quiet) {
+      void now.offsetWidth; // restart the entrance animation
+      now.classList.add("new");
+    }
     $("#show-btn").hidden = !text;
     if ($("#show").open) $("#show-text").textContent = text;
   }
@@ -308,9 +317,10 @@ class App {
       if (!this.modes || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || $("#help").open || $("#show").open) return;
+      if (tag === "BUTTON" && (e.key === "Enter" || e.key === " ")) return; // let the focused button act
       if (this.mode.key(e)) { e.preventDefault(); return; }
       const k = e.key.toLowerCase();
-      if (k === "1" || k === "2") this.switchMode(+k - 1);
+      if (k === "1" || k === "2" || k === "3") this.switchMode(+k - 1);
       else if (k === "x") $("#xray-btn").click();
       else if (k === "v") $("#voice-btn").click();
       else if (k === "s") this.showCaption();

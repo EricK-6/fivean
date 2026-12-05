@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>fivean</title>
-  <meta name="description" content="Draw in the air or teach fivean your own gestures. It writes what you mean on screen and says it out loud. Runs entirely in your browser.">
+  <meta name="description" content="Fingerspell in ASL or NZSL, teach fivean your own signs, or draw in the air. It writes what you mean on screen and says it out loud. Runs entirely in your browser.">
   <meta name="theme-color" content="#f3efe7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1b1916" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='6' fill='%23f3efe7'/%3E%3Cpath d='M3.5 21.5c3.6-.6 5.6-4.4 7.4-8.3 1.6-3.3 4.4-6 6.9-4.6 2.6 1.5.2 6.3-3 5.6-2.9-.6-1.3-6.2 3.2-8.4' fill='none' stroke='%232b4bd6' stroke-width='2.3' stroke-linecap='round'/%3E%3Ccircle cx='20.6' cy='5' r='2.4' fill='%232b4bd6'/%3E%3C/svg%3E">
@@ -20,7 +20,7 @@
     <section class="hero">
       <div>
         <h1>Say it with your hands.</h1>
-        <p class="lede">Draw in the air, or teach fivean your own gestures. It writes what you mean on screen and says it out loud.</p>
+        <p class="lede">Fingerspell, teach fivean your own signs, or draw in the air. It writes what you mean on screen and says it out loud.</p>
         <div class="cta">
           <button id="start-btn" class="btn btn-ink btn-lg">Turn on camera</button>
           <span class="privacy" data-lock>Video stays on this device.</span>
@@ -35,12 +35,16 @@
 
     <section class="modes-intro">
       <div>
-        <h2>Air Draw</h2>
-        <p>Pinch your thumb and index finger and draw in the air, and fivean says what it sees.</p>
+        <h2>Sign Alphabet</h2>
+        <p>Fingerspell in American Sign Language, or New Zealand Sign Language in beta. Letters become words on screen, and each word is spoken.</p>
       </div>
       <div>
         <h2>Teach It Live</h2>
-        <p>Show fivean a gesture and give it a phrase, like “I need help”. Make the gesture later and fivean says the phrase.</p>
+        <p>Teach fivean your own signs and give each a phrase, like “I need help”. Make the sign and fivean says it for you.</p>
+      </div>
+      <div>
+        <h2>Air Draw</h2>
+        <p>Pinch your thumb and index finger and draw in the air, and fivean says what it sees.</p>
       </div>
     </section>
     <p class="start-foot">Made for laptops with a webcam, in Chrome, Edge or Safari. Nothing is uploaded: the camera and every model run in this browser.</p>
@@ -106,21 +110,28 @@
 
   <dialog id="help" class="help" aria-labelledby="help-title">
     <h2 id="help-title">Using fivean</h2>
+    <h3>Sign Alphabet</h3>
+    <ul>
+      <li>Hold a letter until the underline under it fills, and it's typed. Lower your hand to end the word: fivean says it.</li>
+      <li><kbd>Enter</kbd> says the whole sentence. <kbd>Tab</kbd> takes the suggested word. <kbd>Delete</kbd> removes a letter.</li>
+      <li>ASL uses one hand. NZSL (beta) uses both: point to a fingertip of your open hand for a vowel, and teach fivean the other letters by clicking them in the alphabet.</li>
+      <li>If a letter is often misread, click it in the alphabet and sign it your way for 3 seconds. <kbd>R</kbd> then a letter key does the same.</li>
+    </ul>
+    <h3>Teach It Live</h3>
+    <ul>
+      <li><kbd>N</kbd> teaches a new sign: get ready for 2 seconds, then hold it for 4.</li>
+      <li>Type the phrase it should say, or pick a suggested one.</li>
+      <li>With two or more signs, fivean learns them in a second or two. Then just make the sign.</li>
+    </ul>
     <h3>Air Draw</h3>
     <ul>
       <li>Pinch your thumb and index finger to draw. Open them to lift the pen.</li>
       <li>Hold your open palm up for a second to clear. Or press <kbd>C</kbd>. <kbd>Z</kbd> undoes the last stroke.</li>
       <li><kbd>G</kbd> starts the drawing game: fivean names something, you draw it.</li>
     </ul>
-    <h3>Teach It Live</h3>
-    <ul>
-      <li><kbd>N</kbd> teaches a new gesture: get ready for 2 seconds, then hold it for 4.</li>
-      <li>Type the phrase it should say, or pick a suggested one.</li>
-      <li>With two or more gestures, fivean learns them in a second or two. Then just make the gesture.</li>
-    </ul>
     <h3>Anywhere</h3>
     <ul>
-      <li><kbd>1</kbd> and <kbd>2</kbd> switch modes. <kbd>S</kbd> shows the caption full screen. <kbd>V</kbd> turns the voice on or off.</li>
+      <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> switch modes. <kbd>S</kbd> shows the caption full screen. <kbd>V</kbd> turns the voice on or off.</li>
       <li><kbd>X</kbd> shows how it works. For best results, light your face and keep your hand 40 to 80 cm from the camera.</li>
     </ul>
     <form method="dialog"><button class="btn btn-ink">Done</button></form>

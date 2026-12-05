@@ -48,7 +48,7 @@ export function ring(ctx, x, y, r, frac, color, width = 5) {
 }
 
 /** A paper label with serif ink text, centered at (x, y): how fivean "speaks" on the stage. */
-export function label(ctx, text, x, y, { size = 30, live = false, liveColor = "#5b78ff" } = {}) {
+export function label(ctx, text, x, y, { size = 30, live = false, liveColor = "#5b78ff", progress = null } = {}) {
   ctx.save();
   ctx.font = `500 ${size}px Newsreader, Georgia, serif`;
   const w = ctx.measureText(text).width + size * 1.0;
@@ -59,9 +59,12 @@ export function label(ctx, text, x, y, { size = 30, live = false, liveColor = "#
   roundRect(ctx, x - w / 2, y - h / 2, w, h, h / 2);
   ctx.fill();
   ctx.shadowBlur = 0;
-  if (live) { // a blue underline marks a confident, live recognition
+  if (live || progress !== null) { // blue underline: confident (full) or filling while a letter is held
+    const frac = progress === null ? 1 : Math.max(0, Math.min(1, progress));
+    ctx.fillStyle = "rgba(29,26,22,0.12)";
+    if (progress !== null) ctx.fillRect(x - w / 2 + h / 2, y + h / 2 - 5, w - h, 2.5);
     ctx.fillStyle = liveColor;
-    ctx.fillRect(x - w / 2 + h / 2, y + h / 2 - 5, w - h, 2.5);
+    ctx.fillRect(x - w / 2 + h / 2, y + h / 2 - 5, (w - h) * frac, 2.5);
   }
   ctx.fillStyle = "#1d1a16";
   ctx.textAlign = "center";

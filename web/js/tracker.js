@@ -1,7 +1,9 @@
 // MediaPipe hand tracking -> Hand objects in *display* (mirrored, selfie) coordinates,
 // so the features match the Python app, which mirrors frames before tracking.
 import { FilesetResolver, HandLandmarker } from "../vendor/vision_bundle.mjs";
-import { fingerStates, normalize, pinch } from "./features.js";
+import { buildHand } from "./features.js";
+
+export { buildHand };
 
 export const CONNECTIONS = HandLandmarker.HAND_CONNECTIONS.map((c) => [c.start, c.end]);
 
@@ -40,24 +42,7 @@ export class Tracker {
     const t0 = performance.now();
     const res = this.lm.detectForVideo(video, ts);
     this.latencyMs = performance.now() - t0;
-    const hands = [];
-    res.landmarks.forEach((pts, i) => {
-      // MediaPipe labels handedness for mirrored input; we pass the raw camera frame, so flip it.
-      const raw = res.handedness[i][0].categoryName;
-      const handedness = raw === "Left" ? "Right" : "Left";
-      const px = pts.map((p) => [(1 - p.x) * W, p.y * H]);
-      const lm = pts.map((p) => [(1 - p.x) * (W / H), p.y, p.z * (W / H)]);
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const [x, y] of px) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-      hands.push({
-        px, lm, handedness,
-        feat: normalize(lm, handedness === "Left"),
-        extended: fingerStates(lm),
-        pinch: pinch(lm),
-        bbox: [x0, y0, x1, y1],
-        size: Math.max(x1 - x0, y1 - y0),
-      });
-    });
+    const hands = res.landmarks.map((pts, i) => buildHand(pts, res.handedness[i][0].categoryName, W, H));
     hands.sort((a, b) => b.size - a.size); // closest hand first
     return hands;
   }

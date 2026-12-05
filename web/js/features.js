@@ -71,3 +71,21 @@ export function seeded(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** One hand from MediaPipe's raw output (normalized coords of the un-mirrored camera frame). */
+export function buildHand(pts, rawHandedness, W, H) {
+  // MediaPipe labels handedness for mirrored input; we pass the raw camera frame, so flip it.
+  const handedness = rawHandedness === "Left" ? "Right" : "Left";
+  const px = pts.map((p) => [(1 - p.x) * W, p.y * H]);
+  const lm = pts.map((p) => [(1 - p.x) * (W / H), p.y, (p.z || 0) * (W / H)]);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of px) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  return {
+    px, lm, handedness,
+    feat: normalize(lm, handedness === "Left"),
+    extended: fingerStates(lm),
+    pinch: pinch(lm),
+    bbox: [x0, y0, x1, y1],
+    size: Math.max(x1 - x0, y1 - y0),
+  };
+}
