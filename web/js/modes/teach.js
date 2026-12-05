@@ -16,7 +16,7 @@ const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">"
 
 export class TeachMode {
   name = "Teach It Live";
-  emptyCaption = "Make one of your gestures. HandLab will say its phrase.";
+  emptyCaption = "Make one of your gestures and fivean will say its phrase.";
 
   constructor(app) {
     this.app = app;
@@ -102,7 +102,7 @@ export class TeachMode {
           <ol class="steps">
             <li>Press Teach a gesture, then hold a hand pose for 4 seconds. A wave or other movement works too.</li>
             <li>Type the phrase it should say, or pick one.</li>
-            <li>Teach at least one more. Then make any of them, and HandLab says its phrase.</li>
+            <li>Teach at least one more. Then make any of them, and fivean says its phrase.</li>
           </ol>
           <div class="actions"><button class="btn btn-ink" id="t-new" ${busy ? "disabled" : ""}>Teach a gesture <kbd>N</kbd></button></div>
         </section>`;
@@ -166,7 +166,7 @@ export class TeachMode {
 
   statusText() {
     if (this.status) return this.status;
-    if (this.classes.length < 2) return "Teach one more gesture so HandLab can tell them apart.";
+    if (this.classes.length < 2) return "Teach one more gesture so fivean can tell them apart.";
     return this.model ? "Ready. Make one of your gestures." : "";
   }
 

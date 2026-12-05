@@ -1,5 +1,5 @@
 // A real open-palm pose (MediaPipe landmarks from a public dataset photo),
-// fitted to a 100-unit box. Drawn as the HandLab illustration.
+// fitted to a 100-unit box. Drawn as the fivean illustration.
 export const OPEN_HAND = [
   [39.4, 98.07], [58.62, 88.54], [76.06, 71.35], [89.51, 57.58], [100.0, 46.65],
   [57.16, 47.98], [61.49, 27.65], [63.12, 14.65], [64.2, 3.4],

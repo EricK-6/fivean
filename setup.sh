@@ -30,4 +30,4 @@ if [ ! -f models/asl_mlp.pt ]; then
   if [ -f data.nosync/asl_public.npz ]; then "$VENV/bin/python" train/train_asl.py
   else echo "No ASL data: see README (Retraining)."; fi
 fi
-echo "Done. Start with ./run.sh  (or double-click HandLab.command)"
+echo "Done. Start with ./run.sh  (or double-click fivean.command)"

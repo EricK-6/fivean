@@ -1,4 +1,4 @@
-"""PyTorch models used by HandLab."""
+"""PyTorch models used by fivean."""
 import torch
 import torch.nn as nn
 

@@ -1,4 +1,4 @@
-// HandLab web app: start page, camera, tracking loop, captions and speech.
+// fivean web app: start page, camera, tracking loop, captions and speech.
 // Heavy libraries (TensorFlow.js, MediaPipe) load only after "Turn on camera".
 import { readPalette } from "./draw2d.js";
 import { HAND_DRAW_SECONDS, handSVG } from "./handpose.js";
@@ -96,9 +96,9 @@ class App {
       case "NotReadableError":
         return "Another app is using the camera. Close it, then press Try again.";
       case "Unsupported":
-        return "This browser can't use the camera. Open HandLab in Chrome, Edge or Safari.";
+        return "This browser can't use the camera. Open fivean in Chrome, Edge or Safari.";
       default:
-        return `HandLab couldn't start: ${e?.message || e}. Reload the page to try again.`;
+        return `Couldn't start fivean: ${e?.message || e}. Reload the page to try again.`;
     }
   }
 

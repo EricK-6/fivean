@@ -1,4 +1,4 @@
-"""HandLab: live deep learning + computer vision demos with your hands.
+"""fivean: live deep learning + computer vision demos with your hands.
 
     python run.py                  # webcam 0, sign language mode
     python run.py --fullscreen     # for presenting
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
 def main():
-    ap = argparse.ArgumentParser(description="HandLab live demo")
+    ap = argparse.ArgumentParser(description="fivean live demo")
     ap.add_argument("--camera", type=int, default=None,
                     help="camera index (default: the Mac's built-in camera)")
     ap.add_argument("--list-cameras", action="store_true", help="show available cameras and exit")

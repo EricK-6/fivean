@@ -1,4 +1,4 @@
-// Minimal stroke icons (24×24), drawn for HandLab.
+// Minimal stroke icons (24×24), drawn for fivean.
 const svg = (body, extra = "") =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${body}</svg>`;
 
@@ -13,7 +13,7 @@ export const icons = {
   speaking: svg(`<path d="M5 9.5v5"/><path d="M9.5 6v12"/><path d="M14 8.5v7"/><path d="M18.5 10.5v3"/>`),
 };
 
-// The HandLab mark: one looping stroke ending in a fingertip, like a line drawn in the air.
+// The fivean mark: one looping stroke ending in a fingertip, like a line drawn in the air.
 export const MARK = `<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
   <path d="M3.5 21.5c3.6-.6 5.6-4.4 7.4-8.3 1.6-3.3 4.4-6 6.9-4.6 2.6 1.5.2 6.3-3 5.6-2.9-.6-1.3-6.2 3.2-8.4"/>
   <circle cx="20.6" cy="5" r="2.4" fill="currentColor" stroke="none"/></svg>`;

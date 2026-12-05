@@ -1,4 +1,4 @@
-"""HandLab main loop: camera -> hand tracking -> active mode -> overlays."""
+"""fivean main loop: camera -> hand tracking -> active mode -> overlays."""
 import threading
 import time
 
@@ -13,7 +13,7 @@ from .modes.sign import SignMode
 from .modes.teach import TeachMode
 from .tracker import HandTracker
 
-WINDOW = "HandLab"
+WINDOW = "fivean"
 TAB_H = 64
 STATUS_H = 40
 XRAY_W = 430
@@ -183,7 +183,7 @@ class App:
         ui.panel(frame, 0, 0, W, TAB_H, 0.88, radius=0)
         cv2.circle(frame, (32, TAB_H // 2), 11, ui.ACCENT, -1, cv2.LINE_AA)
         cv2.circle(frame, (32, TAB_H // 2), 5, ui.WHITE, -1, cv2.LINE_AA)
-        ui.put_text(frame, "HandLab", (52, TAB_H // 2), 26, ui.WHITE, "bold", "lm")
+        ui.put_text(frame, "fivean", (52, TAB_H // 2), 26, ui.WHITE, "bold", "lm")
         x = 182
         self._tab_rects = []
         for i, m in enumerate(self.modes):
@@ -365,14 +365,14 @@ class App:
 
     def _camera_screen(self, waited):
         img = np.full((CAM_H, CAM_W, 3), ui.BG, np.uint8)
-        ui.put_text(img, "HandLab", (CAM_W // 2, 230), 64, ui.WHITE, "bold", "cm")
+        ui.put_text(img, "fivean", (CAM_W // 2, 230), 64, ui.WHITE, "bold", "cm")
         if waited < 4 and self.cam.error is None:
             ui.put_text(img, "Starting camera" + "." * (int(waited * 3) % 4), (CAM_W // 2, 320), 26,
                         ui.MUTED, "regular", "cm")
             return img
         ui.put_text(img, "Can't read the camera", (CAM_W // 2, 320), 32, ui.WARN, "bold", "cm")
         lines = ["macOS: System Settings > Privacy & Security > Camera,",
-                 "then allow the app you launched HandLab from (Terminal / VS Code) and restart it.",
+                 "then allow the app you launched fivean from (Terminal / VS Code) and restart it.",
                  "Wrong camera? List them with  ./run.sh --list-cameras",
                  "No camera at all? Play a recorded video:  ./run.sh --video demo.mov",
                  "Retrying automatically.  Press Q to quit."]

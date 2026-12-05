@@ -1,6 +1,6 @@
-# HandLab
+# fivean
 
-Communicate with your hands. HandLab turns air drawings and your own gestures into
+Communicate with your hands: fivean turns air drawings and your own gestures into
 captions and speech, using computer vision and neural networks that run entirely on
 your device.
 
@@ -49,14 +49,14 @@ the training curves.
 
 ```bash
 ./run.sh                 # first run does setup automatically
-./run.sh --fullscreen    # for presenting (or double-click HandLab.command)
+./run.sh --fullscreen    # for presenting (or double-click fivean.command)
 ./run.sh --mode 3        # start in Air Draw
 ./run.sh --list-cameras     # see cameras (the built-in one is used by default)
 ./run.sh --camera 1        # force a specific camera, e.g. an iPhone via Continuity Camera
 ./run.sh --video clip.mov  # no camera available? replay a recording
 ```
 
-HandLab uses your Mac's built-in camera even when an iPhone is nearby (Continuity Camera).
+The desktop app uses your Mac's built-in camera even when an iPhone is nearby (Continuity Camera).
 
 The Python environment and datasets live in `.venv.nosync/` and `data.nosync/`: the `.nosync`
 suffix stops iCloud Drive from syncing them (if Desktop is in iCloud, syncing 1.5 GB made

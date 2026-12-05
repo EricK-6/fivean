@@ -5,5 +5,5 @@ numpy==2.4.6
 pillow==13.0.0
 # only needed to rebuild the ASL dataset (tools/extract_asl_landmarks.py)
 pyarrow==26.0.1
-# macOS: lets HandLab pick the built-in camera instead of an iPhone (Continuity Camera)
+# macOS: lets fivean pick the built-in camera instead of an iPhone (Continuity Camera)
 pyobjc-framework-AVFoundation; sys_platform == "darwin"

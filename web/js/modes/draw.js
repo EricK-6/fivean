@@ -11,7 +11,7 @@ const cap = (w) => w[0].toUpperCase() + w.slice(1);
 
 export class DrawMode {
   name = "Air Draw";
-  emptyCaption = "Draw something. HandLab will say what it sees.";
+  emptyCaption = "Draw something and fivean will say what it sees.";
 
   constructor(app) {
     this.app = app;
@@ -233,7 +233,7 @@ export class DrawMode {
       <p class="game-meta" id="d-meta"></p>
       <div class="actions"><button class="btn btn-line" id="d-game-btn">Stop game <kbd>G</kbd></button></div>` : `
       <h2>Drawing game</h2>
-      <p class="sub">HandLab names something. Draw it within ${GAME_SECONDS} seconds.</p>
+      <p class="sub">Draw what fivean names within ${GAME_SECONDS} seconds.</p>
       <div class="actions"><button class="btn btn-ink" id="d-game-btn">Start drawing game <kbd>G</kbd></button></div>`;
     el.querySelector("#d-game-btn").onclick = () => this.toggleGame();
     this.metaEl = el.querySelector("#d-meta");

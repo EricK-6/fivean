@@ -47,7 +47,7 @@ export function ring(ctx, x, y, r, frac, color, width = 5) {
   ctx.restore();
 }
 
-/** A paper label with serif ink text, centered at (x, y): how HandLab "speaks" on the stage. */
+/** A paper label with serif ink text, centered at (x, y): how fivean "speaks" on the stage. */
 export function label(ctx, text, x, y, { size = 30, live = false, liveColor = "#5b78ff" } = {}) {
   ctx.save();
   ctx.font = `500 ${size}px Newsreader, Georgia, serif`;
