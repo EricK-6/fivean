@@ -1,25 +1,44 @@
-// HandLab web app shell: camera, hand tracking loop, tabs, captions, speech, overlays.
-import * as tf from "../vendor/tf.fesm.min.js";
-import { Confetti } from "./draw2d.js";
+// HandLab web app: start page, camera, tracking loop, captions and speech.
+// Heavy libraries (TensorFlow.js, MediaPipe) load only after "Turn on camera".
+import { readPalette } from "./draw2d.js";
+import { HAND_DRAW_SECONDS, handSVG } from "./handpose.js";
+import { MARK, icons } from "./icons.js";
 import { DrawMode } from "./modes/draw.js";
 import { TeachMode } from "./modes/teach.js";
-import { SketchNet } from "./sketchnet.js";
-import { Tracker } from "./tracker.js";
 
 const $ = (s) => document.querySelector(s);
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: settings won't persist */ } },
 };
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// ------------------------------------------------------------------ start page
+function startPage() {
+  document.querySelectorAll("[data-mark]").forEach((el) => el.insertAdjacentHTML("afterbegin", MARK));
+  $("[data-lock]").insertAdjacentHTML("afterbegin",
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`);
+  document.querySelectorAll("[data-hand]").forEach((el) => (el.innerHTML = handSVG()));
+  const hero = $("#hero-hand");
+  hero.innerHTML = handSVG({ animate: !reducedMotion });
+  hero.classList.toggle("drawing", !reducedMotion);
+  // after the hand is drawn, it "says" hello
+  const word = "Hello.";
+  const el = $("#hero-word");
+  if (reducedMotion) { el.textContent = word; return; }
+  setTimeout(() => {
+    let i = 0;
+    const t = setInterval(() => { el.textContent = word.slice(0, ++i); if (i >= word.length) clearInterval(t); }, 110);
+  }, HAND_DRAW_SECONDS * 1000);
+}
+
+// ------------------------------------------------------------------ app
 class App {
   constructor() {
     this.$ = $;
-    this.tf = tf;
     this.video = $("#video");
     this.canvas = $("#overlay");
     this.ctx = this.canvas.getContext("2d");
-    this.confetti = new Confetti();
     this.hands = [];
     this.voice = store.get("handlab.voice", true);
     this.xray = false;
@@ -29,42 +48,57 @@ class App {
     this.frame = 0;
     this.last = performance.now();
     this.lastVideoTime = -1;
-    this.bright = document.createElement("canvas");
-    this.bright.width = 32; this.bright.height = 18;
+    this.pal = readPalette();
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { this.pal = readPalette(); this.renderXray(); });
     this.bindUI();
   }
 
-  // ---------------------------------------------------------------- startup
   async start() {
     const btn = $("#start-btn");
+    const status = $("#start-status");
+    const say = (t, error = false) => { status.textContent = t; status.classList.toggle("error", error); };
     btn.disabled = true;
-    const step = (t) => { $("#start-status").textContent = t; };
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser can't access a camera. Try Chrome, Edge or Safari.");
-      step("Asking for camera access…");
+      if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: "Unsupported" });
+      say("Waiting for camera permission…");
       await this.openCamera(store.get("handlab.camera", null));
-      step("Loading hand tracking…");
+      say("Loading hand tracking. The first time takes a few seconds…");
+      const [tf, { Tracker }, { SketchNet }] = await Promise.all([
+        import("../vendor/tf.fesm.min.js"), import("./tracker.js"), import("./sketchnet.js")]);
+      this.tf = tf;
       await tf.setBackend("webgl").catch(() => tf.setBackend("cpu"));
       await tf.ready();
-      const [tracker, sketch] = await Promise.all([Tracker.create("."), SketchNet.load(tf, "models")]);
-      this.tracker = tracker;
-      this.sketch = sketch;
+      [this.tracker, this.sketch] = await Promise.all([Tracker.create("."), SketchNet.load(tf, "models"),
+        document.fonts.load("500 30px Newsreader")]);
       this.modes = [new DrawMode(this), new TeachMode(this)];
       this.renderTabs();
-      this.switchMode(store.get("handlab.mode", 0));
-      await this.listCameras();
       $("#start").hidden = true;
       $("#app").hidden = false;
-      $("#status-device").textContent = `tracking on ${tracker.device} · models on ${tf.getBackend().toUpperCase()}`;
+      this.switchMode(store.get("handlab.mode", 0), true);
+      await this.listCameras();
       requestAnimationFrame((t) => this.loop(t));
     } catch (e) {
       console.error(e);
-      const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
-      step(denied
-        ? "Camera access was blocked. Click the camera icon in the address bar, allow it, then try again."
-        : `Couldn't start: ${e.message || e}`);
+      say(this.explain(e), true);
       btn.disabled = false;
       btn.textContent = "Try again";
+    }
+  }
+
+  explain(e) {
+    switch (e?.name) {
+      case "NotAllowedError":
+      case "SecurityError":
+        return "Camera access is blocked. Allow it from the camera icon in the address bar, then press Try again.";
+      case "NotFoundError":
+      case "OverconstrainedError":
+        return "No camera found. Connect a webcam, then press Try again.";
+      case "NotReadableError":
+        return "Another app is using the camera. Close it, then press Try again.";
+      case "Unsupported":
+        return "This browser can't use the camera. Open HandLab in Chrome, Edge or Safari.";
+      default:
+        return `HandLab couldn't start: ${e?.message || e}. Reload the page to try again.`;
     }
   }
 
@@ -76,7 +110,7 @@ class App {
       this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
     } catch (e) {
       if (!deviceId || e.name === "NotAllowedError") throw e;
-      delete video.deviceId; // saved camera is gone: fall back to the default
+      delete video.deviceId; // the saved camera is gone: use the default one
       this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
     }
     this.video.srcObject = this.stream;
@@ -84,7 +118,7 @@ class App {
     await new Promise((r) => (this.video.videoWidth ? r() : this.video.addEventListener("loadedmetadata", r, { once: true })));
     this.W = this.canvas.width = this.video.videoWidth;
     this.H = this.canvas.height = this.video.videoHeight;
-    $("#stage").style.aspectRatio = `${this.W} / ${this.H}`;
+    $("#stage").style.setProperty("--ar", (this.W / this.H).toFixed(4));
   }
 
   async listCameras() {
@@ -93,7 +127,7 @@ class App {
     const current = this.stream.getVideoTracks()[0]?.getSettings().deviceId;
     sel.innerHTML = cams.map((c, i) => `<option value="${c.deviceId}" ${c.deviceId === current ? "selected" : ""}>${c.label || `Camera ${i + 1}`}</option>`).join("");
     sel.parentElement.hidden = cams.length < 2;
-    // Prefer the laptop's built-in camera over a phone (e.g. Continuity Camera), unless the user chose one.
+    // Prefer the laptop's own camera over a phone (Continuity Camera) unless the user picked one.
     if (!store.get("handlab.camera", null) && cams.length > 1) {
       const builtIn = cams.find((c) => /facetime|built-in|integrated/i.test(c.label));
       if (builtIn && builtIn.deviceId !== current) {
@@ -112,31 +146,28 @@ class App {
     this.last = now;
     this.fps = this.fps ? 0.9 * this.fps + 0.1 / Math.max(dt, 1e-3) : 1 / Math.max(dt, 1e-3);
 
-    try {
-      this.hands = this.tracker.detect(this.video);
-    } catch (e) {
-      console.error(e);
-      this.hands = [];
-    }
+    try { this.hands = this.tracker.detect(this.video); } catch (e) { console.error(e); this.hands = []; }
     this.noHandT = this.hands.length ? 0 : this.noHandT + dt;
-    const ctx = this.ctx;
-    ctx.clearRect(0, 0, this.W, this.H);
-    this.mode.update(this.hands, dt, ctx);
-    this.confetti.draw(ctx, dt);
-    $("#hand-prompt").hidden = !(this.noHandT > 3 && this.mode.wantsHandPrompt() && !$("#center").innerHTML);
+    this.ctx.clearRect(0, 0, this.W, this.H);
+    this.mode.update(this.hands, dt, this.ctx);
+
+    const busy = !!$("#center").innerHTML;
+    $("#hand-prompt").hidden = !(this.noHandT > 2.5 && this.mode.wantsHandPrompt() && !busy);
+    const hint = busy || !this.hands.length ? null : this.mode.hint?.();
+    const hintEl = $("#stage-hint");
+    if ((hint || "") !== hintEl.textContent) hintEl.textContent = hint || "";
+    hintEl.hidden = !hint;
 
     if (++this.frame % 30 === 0) this.checkLight();
-    if (this.frame % 6 === 0) {
-      $("#status-fps").textContent = `${Math.round(this.fps)} fps`;
-      if (this.xray) {
-        this.mode.updateXray();
-        $("#x-latency").textContent = `hand tracking ${this.tracker.latencyMs.toFixed(0)} ms on ${this.tracker.device}`;
-      }
+    if (this.xray && this.frame % 6 === 0) {
+      this.mode.updateXray();
+      $("#x-stats").textContent = `Hand tracking takes ${this.tracker.latencyMs.toFixed(0)} ms per frame on the ${this.tracker.device}, at ${Math.round(this.fps)} frames per second.`;
     }
   }
 
   checkLight() {
-    const g = this.bright.getContext("2d", { willReadFrequently: true });
+    if (!this.lightCanvas) this.lightCanvas = Object.assign(document.createElement("canvas"), { width: 32, height: 18 });
+    const g = this.lightCanvas.getContext("2d", { willReadFrequently: true });
     g.drawImage(this.video, 0, 0, 32, 18);
     const d = g.getImageData(0, 0, 32, 18).data;
     let s = 0;
@@ -148,58 +179,68 @@ class App {
   get mode() { return this.modes[this.modeIdx]; }
 
   renderTabs() {
-    $("#tabs").innerHTML = this.modes.map((m, i) =>
-      `<button role="tab" data-i="${i}"><span class="num">${i + 1}</span>${m.name}</button>`).join("");
-    $("#tabs").querySelectorAll("button").forEach((b) => (b.onclick = () => this.switchMode(+b.dataset.i)));
+    const nav = $("#tabs");
+    nav.insertAdjacentHTML("beforeend", this.modes.map((m, i) =>
+      `<button role="tab" data-i="${i}" aria-selected="false">${m.name}</button>`).join(""));
+    nav.querySelectorAll("button").forEach((b) => (b.onclick = () => this.switchMode(+b.dataset.i)));
   }
 
-  switchMode(i) {
+  switchMode(i, first = false) {
     i = Math.max(0, Math.min(this.modes.length - 1, i | 0));
-    if (this.mode && i === this.modeIdx && $("#panel").childElementCount) return;
-    this.mode?.unmount?.();
+    if (!first && i === this.modeIdx) return;
+    if (!first) this.mode.unmount?.();
     this.modeIdx = i;
     store.set("handlab.mode", i);
-    this.banner(null);
     this.center(null);
-    $("#caption").textContent = "";
+    this.recording(false);
+    this.progress(null);
+    this.caption("", { quiet: true });
+    $("#caption-prev").textContent = "";
     $("#tabs").querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-selected", String(j === i)));
-    $("#tagline").textContent = this.mode.tagline;
-    $("#hints").innerHTML = this.mode.hints.map(([k, l]) => `<span><kbd>${k}</kbd>${l}</span>`).join("");
+    this.placeThumb();
+    $("#caption").dataset.empty = this.mode.emptyCaption;
     this.mode.mount($("#panel"));
     this.renderXray();
   }
 
+  placeThumb() {
+    const tab = $("#tabs").querySelectorAll("button")[this.modeIdx];
+    const thumb = $(".seg-thumb");
+    thumb.style.width = `${tab.offsetWidth}px`;
+    thumb.style.transform = `translateX(${tab.offsetLeft}px)`;
+  }
+
   renderXray() {
+    if (!this.modes) return;
     $("#xray").hidden = !this.xray;
     $("#xray-btn").setAttribute("aria-pressed", String(this.xray));
     if (!this.xray) return;
-    $("#pipeline").innerHTML = this.mode.pipeline().map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("");
+    $("#pipeline").innerHTML = this.mode.pipeline().map((s) => `<li>${s}</li>`).join("");
     this.mode.mountXray($("#xray-body"));
+    this.mode.updateXray();
   }
 
-  // ---------------------------------------------------------------- feedback
+  // ---------------------------------------------------------------- what the user sees and hears
+  caption(text, { quiet = false } = {}) {
+    const now = $("#caption");
+    if (text === now.textContent) return;
+    if (now.textContent && !quiet) $("#caption-prev").textContent = now.textContent;
+    now.textContent = text;
+    now.classList.remove("new");
+    void now.offsetWidth; // restart the entrance animation
+    if (text) now.classList.add("new");
+    $("#show-btn").hidden = !text;
+    if ($("#show").open) $("#show-text").textContent = text;
+  }
+
   speak(text) {
     if (!this.voice || !("speechSynthesis" in window) || !text) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1.0;
+    const sp = $("#speaking");
+    u.onstart = () => (sp.hidden = false);
+    u.onend = u.onerror = () => (sp.hidden = true);
     speechSynthesis.speak(u);
-  }
-
-  caption(text) {
-    const el = $("#caption");
-    el.textContent = text;
-    el.classList.remove("flash");
-    void el.offsetWidth; // restart the highlight animation
-    el.classList.add("flash");
-  }
-
-  banner(text, kind = "good") {
-    const el = $("#banner");
-    if (!text) { el.hidden = true; return; }
-    el.textContent = text;
-    el.className = `banner ${kind}`;
-    el.hidden = false;
   }
 
   center(html) {
@@ -207,39 +248,72 @@ class App {
     if ((html || "") !== el.innerHTML) el.innerHTML = html || "";
   }
 
-  toast(text, kind = "good", ms = 3000) {
-    const el = document.createElement("div");
-    el.className = `toast ${kind}`;
-    el.textContent = text;
-    el.setAttribute("role", "status");
+  recording(on, text = "") {
+    $("#stage").classList.toggle("rec", on);
+    const chip = $("#rec-chip");
+    chip.hidden = !on;
+    if (on) chip.textContent = text;
+  }
+
+  /** Thin line along the bottom of the stage (recording time, game timer). null hides it. */
+  progress(frac, kind = "") {
+    const el = $("#stage-progress");
+    el.hidden = frac == null;
+    if (frac == null) return;
+    el.className = `stage-progress ${kind}`;
+    el.firstElementChild.style.width = `${Math.max(0, Math.min(1, frac)) * 100}%`;
+  }
+
+  toast(text, kind = "", ms = 3200) {
+    const el = Object.assign(document.createElement("div"), { className: `toast ${kind}`, textContent: text });
     $("#toasts").prepend(el);
     setTimeout(() => el.classList.add("out"), ms);
     setTimeout(() => el.remove(), ms + 400);
   }
 
-  // ---------------------------------------------------------------- UI wiring
+  showCaption() {
+    const text = $("#caption").textContent;
+    if (!text) return;
+    $("#show-text").textContent = text;
+    $("#show").showModal();
+  }
+
+  // ---------------------------------------------------------------- wiring
   bindUI() {
     $("#start-btn").onclick = () => this.start();
     const vb = $("#voice-btn");
-    const syncVoice = () => { vb.setAttribute("aria-pressed", String(this.voice)); vb.querySelector("span").textContent = this.voice ? "Voice on" : "Voice off"; };
-    syncVoice();
-    vb.onclick = () => { this.voice = !this.voice; store.set("handlab.voice", this.voice); syncVoice(); if (!this.voice) speechSynthesis?.cancel(); };
-    $("#xray-btn").onclick = () => { this.xray = !this.xray; this.renderXray(); };
-    $("#help-btn").onclick = () => $("#help").showModal();
-    $("#help-close").onclick = () => $("#help").close();
-    $("#camera").onchange = async (e) => {
-      store.set("handlab.camera", e.target.value);
-      await this.openCamera(e.target.value);
+    const syncVoice = () => {
+      vb.setAttribute("aria-pressed", String(this.voice));
+      vb.innerHTML = `${this.voice ? icons.voiceOn : icons.voiceOff}<span class="label">${this.voice ? "Voice on" : "Voice off"}</span>`;
     };
+    syncVoice();
+    vb.onclick = () => {
+      this.voice = !this.voice;
+      store.set("handlab.voice", this.voice);
+      syncVoice();
+      if (!this.voice) { speechSynthesis?.cancel(); $("#speaking").hidden = true; }
+    };
+    $("#xray-btn").innerHTML = `${icons.layers}<span class="label">How it works</span>`;
+    $("#xray-btn").onclick = () => { this.xray = !this.xray; this.renderXray(); };
+    $("#help-btn").innerHTML = icons.help;
+    $("#help-btn").onclick = () => $("#help").showModal();
+    $("#show-btn").innerHTML = icons.expand;
+    $("#show-btn").onclick = () => this.showCaption();
+    $("#speaking").innerHTML = icons.speaking;
+    $("#show").onclick = () => $("#show").close();
+    $("#camera").onchange = async (e) => { store.set("handlab.camera", e.target.value); await this.openCamera(e.target.value); };
+    addEventListener("resize", () => this.modes && this.placeThumb());
+
     document.addEventListener("keydown", (e) => {
       if (!this.modes || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || $("#help").open) return;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || $("#help").open || $("#show").open) return;
       if (this.mode.key(e)) { e.preventDefault(); return; }
       const k = e.key.toLowerCase();
       if (k === "1" || k === "2") this.switchMode(+k - 1);
       else if (k === "x") $("#xray-btn").click();
       else if (k === "v") $("#voice-btn").click();
+      else if (k === "s") this.showCaption();
       else if (k === "h" || k === "?") $("#help").showModal();
       else return;
       e.preventDefault();
@@ -247,4 +321,5 @@ class App {
   }
 }
 
+startPage();
 window.handlab = new App();

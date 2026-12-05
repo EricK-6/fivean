@@ -1,28 +1,28 @@
 // Air Draw: pinch to draw in the air; a CNN guesses the sketch.
-import { C, drawHand, ring } from "../draw2d.js";
+import { drawHand, drawStrokes, ramp, ring } from "../draw2d.js";
 import { rasterize } from "../sketchnet.js";
 
 const PINCH_DOWN = 0.33, PINCH_UP = 0.5; // hysteresis so the pen doesn't flicker
 const CLEAR_HOLD = 1.0;
 const GUESS_AFTER = 1.0;
-const CHALLENGE_SECONDS = 25;
-const article = (w) => (/^[aeiou]/.test(w) ? "an" : "a");
+const GAME_SECONDS = 25;
+const a = (w) => (/^[aeiou]/.test(w) ? "an" : "a");
+const cap = (w) => w[0].toUpperCase() + w.slice(1);
 
 export class DrawMode {
   name = "Air Draw";
-  tagline = "Pinch to draw in the air. A neural network guesses your sketch.";
-  hints = [["Pinch", "draw"], ["Open palm", "hold to clear"], ["Z", "undo"], ["C", "clear"], ["G", "challenge"]];
+  emptyCaption = "Draw something. HandLab will say what it sees.";
 
   constructor(app) {
     this.app = app;
     this.big = Object.assign(document.createElement("canvas"), { width: 256, height: 256 });
     this.small = Object.assign(document.createElement("canvas"), { width: 28, height: 28 });
-    this.challenge = null;
+    this.game = null;
     this.score = 0;
-    this.clear();
+    this.reset();
   }
 
-  clear() {
+  reset() {
     this.strokes = [];
     this.cur = null;
     this.pen = false;
@@ -31,54 +31,93 @@ export class DrawMode {
     this.idleT = 0;
     this.probs = null;
     this.maps = null;
+    this.input = null;
     this.dirty = false;
     this.guessed = false;
     this.lastPred = 0;
-    this.app.banner(null);
+    this.renderGuess();
   }
 
-  wantsHandPrompt() { return !this.strokes.length && !this.challenge; }
+  wantsHandPrompt() { return !this.strokes.length; }
+
+  hint() {
+    if (this.pen) return null;
+    if (!this.strokes.length) return "Pinch your thumb and index finger to draw";
+    if (this.guessed && !this.game) return "Hold up an open palm to clear";
+    return null;
+  }
 
   pipeline() {
-    return [["Camera", "hand joints"], ["Pinch", "pen strokes"], ["Rasterize", "28×28 pixels"],
-      ["CNN", "6 conv layers"], ["Softmax", `${this.app.sketch.classes.length} sketches`]];
+    return ["The camera finds 21 points on your hand.",
+      "Pinching puts the pen down. Your fingertip draws.",
+      "The drawing is shrunk to a 28 × 28 picture.",
+      `A convolutional network scores the ${this.app.sketch.classes.length} things it knows.`];
   }
 
-  // ---------------------------------------------------------------- panel
+  // ---------------------------------------------------------------- rail
   mount(panel) {
-    const net = this.app.sketch;
+    const names = this.app.sketch.classes;
     panel.innerHTML = `
-      <section class="card">
-        <h2>Network guess</h2>
-        <ol class="bars" id="d-bars"><li class="empty">Draw something to see the guesses.</li></ol>
-      </section>
-      <section class="card">
-        <h2>Challenge</h2>
-        <div id="d-chal">
-          <p class="muted">The app names a sketch; draw it before time runs out.</p>
-          <button class="btn primary" id="d-start">Start challenge <kbd>G</kbd></button>
+      <section>
+        <h2>Guess</h2>
+        <div id="d-guess" class="guess"></div>
+        <div class="actions">
+          <button class="btn btn-line" id="d-undo">Undo <kbd>Z</kbd></button>
+          <button class="btn btn-line" id="d-clear">Clear <kbd>C</kbd></button>
         </div>
       </section>
-      <section class="card">
-        <div class="row">
-          <button class="btn" id="d-undo">Undo <kbd>Z</kbd></button>
-          <button class="btn" id="d-clear">Clear <kbd>C</kbd></button>
-        </div>
-        <h3>It knows ${net.classes.length} sketches</h3>
-        <p class="chips">${net.classes.map((c) => `<span>${c}</span>`).join("")}</p>
-      </section>`;
-    panel.querySelector("#d-start").onclick = () => this.toggleChallenge();
+      <section id="d-game"></section>
+      <details class="known">
+        <summary>What it can recognize</summary>
+        <p>${names.slice(0, -1).map(cap).join(", ")} and ${names[names.length - 1]}.</p>
+      </details>`;
     panel.querySelector("#d-undo").onclick = () => this.undo();
     panel.querySelector("#d-clear").onclick = () => this.clear();
-    this.barsEl = panel.querySelector("#d-bars");
-    this.chalEl = panel.querySelector("#d-chal");
+    this.guessEl = panel.querySelector("#d-guess");
+    this.gameEl = panel.querySelector("#d-game");
+    this.renderGuess();
+    this.renderGame();
   }
 
-  unmount() { this.challenge = null; this.clear(); }
+  unmount() {
+    this.game = null;
+    this.reset();
+    this.app.progress(null);
+  }
+
+  clear() {
+    this.reset();
+    if (this.game) this.app.caption(`Draw ${a(this.game.target)} ${this.game.target}`, { quiet: true });
+  }
+
+  undo() {
+    this.strokes.pop();
+    this.cur = null;
+    this.pen = false;
+    this.dirty = true;
+    this.guessed = false;
+    if (!this.strokes.length) this.reset();
+  }
+
+  renderGuess() {
+    const el = this.guessEl;
+    if (!el) return;
+    if (!this.probs) {
+      el.innerHTML = `<p class="empty-note">Pinch your thumb and index finger and draw in the air. The guess updates as you draw.</p>`;
+      return;
+    }
+    const cls = this.app.sketch.classes;
+    const idx = [...this.probs.keys()].sort((x, y) => this.probs[y] - this.probs[x]).slice(0, 3);
+    const pct = (i) => `${Math.round(this.probs[i] * 100)}%`;
+    el.innerHTML = `<p class="guess-top">${cls[idx[0]]}</p>
+      <p class="guess-sure">${pct(idx[0])} sure</p>
+      <ul class="guess-rest">${idx.slice(1).map((i) => `<li><span>${cap(cls[i])}</span><span>${pct(i)}</span></li>`).join("")}</ul>`;
+  }
 
   // ---------------------------------------------------------------- frame
   update(hands, dt, ctx) {
     const hand = hands[0];
+    const live = this.app.pal.live;
     this.idleT += dt;
     if (hand) {
       const tip = [(hand.px[4][0] + hand.px[8][0]) / 2, (hand.px[4][1] + hand.px[8][1]) / 2];
@@ -88,7 +127,6 @@ export class DrawMode {
         this.cur = [];
         this.strokes.push(this.cur);
         this.guessed = false;
-        this.app.banner(null);
       } else if (this.pen && hand.pinch > PINCH_UP) {
         this.pen = false;
         this.cur = null;
@@ -101,15 +139,15 @@ export class DrawMode {
         }
         this.idleT = 0;
       }
-      // open palm held -> clear
+      // hold an open palm to clear
       if (hand.extended.every(Boolean) && hand.pinch > 0.9 && this.strokes.length) {
         this.palmT += dt;
-        ring(ctx, hand.px[9][0], hand.px[9][1], 50, this.palmT / CLEAR_HOLD, C.warn);
+        ring(ctx, hand.px[9][0], hand.px[9][1], 46, this.palmT / CLEAR_HOLD, "#fff");
         if (this.palmT >= CLEAR_HOLD) this.clear();
       } else {
         this.palmT = 0;
       }
-      drawHand(ctx, hand.px, "rgba(200,195,190,0.75)", { width: 3, glow: false });
+      drawHand(ctx, hand.px, { color: "rgba(255,255,255,0.55)", width: 2.5 });
     } else {
       this.pen = false;
       this.cur = null;
@@ -117,19 +155,23 @@ export class DrawMode {
     }
 
     this.predict();
-    this.drawStrokes(ctx);
+    drawStrokes(ctx, this.strokes, live);
     if (this.pos) {
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 6;
       ctx.lineWidth = 3;
-      ctx.strokeStyle = this.pen ? C.good : C.white;
-      ctx.beginPath(); ctx.arc(this.pos[0], this.pos[1], this.pen ? 13 : 18, 0, 2 * Math.PI); ctx.stroke();
-      if (this.pen) { ctx.fillStyle = C.good; ctx.beginPath(); ctx.arc(this.pos[0], this.pos[1], 5, 0, 2 * Math.PI); ctx.fill(); }
+      ctx.strokeStyle = "#fff";
+      ctx.beginPath(); ctx.arc(this.pos[0], this.pos[1], this.pen ? 11 : 16, 0, 2 * Math.PI); ctx.stroke();
+      if (this.pen) { ctx.fillStyle = live; ctx.beginPath(); ctx.arc(this.pos[0], this.pos[1], 7, 0, 2 * Math.PI); ctx.fill(); }
+      ctx.restore();
     }
     this.guess();
-    this.tickChallenge();
+    this.tickGame();
   }
 
   predict() {
-    if (!this.strokes.some((s) => s.length)) { this.probs = null; return; }
+    if (!this.strokes.some((s) => s.length)) return;
     const now = performance.now();
     if (!this.dirty || now - this.lastPred < 80) return;
     this.dirty = false;
@@ -138,182 +180,133 @@ export class DrawMode {
     const r = this.app.sketch.predict(this.input, this.app.xray);
     this.probs = r.probs;
     this.maps = r.maps;
-    this.renderBars();
-  }
-
-  drawStrokes(ctx) {
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (const [w, color] of [[16, C.accent], [6, C.white]]) {
-      ctx.lineWidth = w;
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      for (const s of this.strokes) {
-        if (!s.length) continue;
-        ctx.beginPath();
-        ctx.moveTo(s[0][0], s[0][1]);
-        if (s.length === 1) { ctx.arc(s[0][0], s[0][1], w / 2, 0, 2 * Math.PI); ctx.fill(); continue; }
-        for (const [x, y] of s.slice(1)) ctx.lineTo(x, y);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
+    this.renderGuess();
   }
 
   top() {
     const i = this.probs.indexOf(Math.max(...this.probs));
-    return [i, this.probs[i]];
-  }
-
-  renderBars() {
-    if (!this.barsEl) return;
-    if (!this.probs) { this.barsEl.innerHTML = `<li class="empty">Draw something to see the guesses.</li>`; return; }
-    const cls = this.app.sketch.classes;
-    const idx = [...this.probs.keys()].sort((a, b) => this.probs[b] - this.probs[a]).slice(0, 5);
-    this.barsEl.innerHTML = idx.map((i, r) => `
-      <li class="${r === 0 ? "top" : ""}"><span class="lbl">${cls[i]}</span>
-      <span class="bar"><i style="width:${(this.probs[i] * 100).toFixed(1)}%"></i></span>
-      <span class="pct">${Math.round(this.probs[i] * 100)}%</span></li>`).join("");
+    return [this.app.sketch.classes[i], this.probs[i]];
   }
 
   guess() {
-    if (!this.probs || this.pen || this.idleT < GUESS_AFTER) return;
-    const [i, p] = this.top();
-    if (p < 0.35 || this.guessed) return;
-    const name = this.app.sketch.classes[i];
-    const phrase = p > 0.6 ? `I think it's ${article(name)} ${name}!` : `Maybe ${article(name)} ${name}?`;
+    if (this.game || !this.probs || this.pen || this.idleT < GUESS_AFTER || this.guessed) return;
+    const [name, p] = this.top();
+    if (p < 0.35) return;
     this.guessed = true;
-    this.app.banner(phrase, p > 0.6 ? "good" : "warn");
+    const phrase = p > 0.6 ? `That's ${a(name)} ${name}.` : `Maybe ${a(name)} ${name}?`;
     this.app.caption(phrase);
-    if (!this.challenge) this.app.speak(phrase);
+    this.app.speak(phrase);
   }
 
-  // ---------------------------------------------------------------- challenge
-  toggleChallenge() {
-    if (this.challenge) {
-      this.challenge = null;
-      this.clear();
-      this.renderChallenge();
+  // ---------------------------------------------------------------- drawing game
+  toggleGame() {
+    if (this.game) {
+      this.game = null;
+      this.app.progress(null);
+      this.reset();
+      this.app.caption("", { quiet: true });
+      this.renderGame();
     } else {
       this.score = 0;
-      this.newChallenge();
+      this.nextRound();
     }
   }
 
-  newChallenge() {
-    const cls = this.app.sketch.classes.filter((c) => c !== this.challenge?.target);
-    const target = cls[Math.floor(Math.random() * cls.length)];
-    this.challenge = { target, start: performance.now() / 1000, done: null };
-    this.clear();
-    this.app.caption(`Draw ${article(target)} ${target}`);
-    this.app.speak(`Draw ${article(target)} ${target}`);
-    this.renderChallenge();
+  nextRound() {
+    const pool = this.app.sketch.classes.filter((c) => c !== this.game?.target);
+    const target = pool[Math.floor(Math.random() * pool.length)];
+    this.game = { target, start: performance.now() / 1000, done: null };
+    this.reset();
+    const say = `Draw ${a(target)} ${target}`;
+    this.app.caption(say);
+    this.app.speak(say);
+    this.renderGame();
   }
 
-  renderChallenge() {
-    if (!this.chalEl) return;
-    const ch = this.challenge;
-    if (!ch) {
-      this.chalEl.innerHTML = `<p class="muted">The app names a sketch; draw it before time runs out.</p>
-        <button class="btn primary" id="d-start">Start challenge <kbd>G</kbd></button>`;
-    } else {
-      this.chalEl.innerHTML = `<p class="target">Draw: <b>${ch.target}</b></p>
-        <div class="timer"><i id="d-timer"></i></div>
-        <p class="row between"><span>Score <b>${this.score}</b></span>
-        <button class="btn" id="d-start">Stop <kbd>G</kbd></button></p>`;
-      this.timerEl = this.chalEl.querySelector("#d-timer");
-    }
-    this.chalEl.querySelector("#d-start").onclick = () => this.toggleChallenge();
+  renderGame() {
+    const el = this.gameEl;
+    if (!el) return;
+    const g = this.game;
+    el.innerHTML = g ? `
+      <h2>Drawing game</h2>
+      <p class="game-target">Draw ${a(g.target)} ${g.target}</p>
+      <p class="game-meta" id="d-meta"></p>
+      <div class="actions"><button class="btn btn-line" id="d-game-btn">Stop game <kbd>G</kbd></button></div>` : `
+      <h2>Drawing game</h2>
+      <p class="sub">HandLab names something. Draw it within ${GAME_SECONDS} seconds.</p>
+      <div class="actions"><button class="btn btn-ink" id="d-game-btn">Start drawing game <kbd>G</kbd></button></div>`;
+    el.querySelector("#d-game-btn").onclick = () => this.toggleGame();
+    this.metaEl = el.querySelector("#d-meta");
   }
 
-  tickChallenge() {
-    const ch = this.challenge;
-    if (!ch) return;
+  tickGame() {
+    const g = this.game;
+    if (!g) return;
     const now = performance.now() / 1000;
-    if (ch.done) {
-      if (now - ch.doneAt > 2.5) this.newChallenge();
+    if (g.done) {
+      if (now - g.doneAt > 2.4) this.nextRound();
       return;
     }
-    const left = CHALLENGE_SECONDS - (now - ch.start);
-    if (this.timerEl) {
-      this.timerEl.style.width = `${Math.max(0, left / CHALLENGE_SECONDS) * 100}%`;
-      this.timerEl.classList.toggle("low", left < 7);
+    const left = GAME_SECONDS - (now - g.start);
+    this.app.progress(left / GAME_SECONDS);
+    if (this.metaEl) {
+      const t = `${this.score} drawn so far. ${Math.max(0, Math.ceil(left))} seconds left.`;
+      if (this.metaEl.textContent !== t) this.metaEl.textContent = t;
     }
     if (this.probs) {
-      const ti = this.app.sketch.classes.indexOf(ch.target);
-      const [i, p] = this.top();
-      if (i === ti && p > 0.5) {
-        ch.done = "win"; ch.doneAt = now;
+      const [name, p] = this.top();
+      if (name === g.target && p > 0.5) {
+        g.done = "win"; g.doneAt = now;
         this.score++;
-        this.app.banner("Nailed it!", "good");
-        this.app.confetti.burst(this.app.W / 2, this.app.H / 2);
-        this.app.speak(`Yes! ${ch.target}`);
-        this.renderChallenge();
+        this.app.caption(`Yes, that's ${a(name)} ${name}.`);
+        this.app.speak(`Yes, ${name}!`);
         return;
       }
     }
     if (left <= 0) {
-      ch.done = "lose"; ch.doneAt = now;
-      this.app.banner(`Time's up! It was ${article(ch.target)} ${ch.target}`, "bad");
+      g.done = "lose"; g.doneAt = now;
+      this.app.caption(`Time's up. It was ${a(g.target)} ${g.target}.`);
     }
-  }
-
-  undo() {
-    this.strokes.pop();
-    this.cur = null;
-    this.pen = false;
-    this.dirty = true;
-    this.guessed = false;
-    this.app.banner(null);
-    if (!this.strokes.length) { this.probs = null; this.renderBars(); }
   }
 
   key(e) {
     const k = e.key.toLowerCase();
     if (k === "c") this.clear();
     else if (k === "z" || e.key === "Backspace") this.undo();
-    else if (k === "g") this.toggleChallenge();
+    else if (k === "g") this.toggleGame();
     else return false;
-    if (k === "c") this.renderBars();
     return true;
   }
 
-  // ---------------------------------------------------------------- under the hood
+  // ---------------------------------------------------------------- how it works
   mountXray(el) {
+    const net = this.app.sketch;
     el.innerHTML = `
-      <div class="xr-row">
-        <figure><canvas id="x-in" width="28" height="28" class="pix big"></canvas><figcaption>CNN input, 28×28</figcaption></figure>
-        <figure><div class="maps" id="x-maps">${Array.from({ length: 8 }, () => `<canvas width="28" height="28" class="pix"></canvas>`).join("")}</div>
-        <figcaption>Conv layer 1: 8 of 32 feature maps</figcaption></figure>
-      </div>
-      <p class="muted small">${(this.app.sketch.nParams / 1000).toFixed(0)}k parameters, trained in PyTorch on
-      ${this.app.sketch.nTrain.toLocaleString()} Quick, Draw! sketches. Validation accuracy
-      ${(this.app.sketch.valAcc * 100).toFixed(1)}%. Runs in your browser with TensorFlow.js.</p>`;
+      <figure class="pair">
+        <canvas id="x-in" width="28" height="28" class="pix in"></canvas>
+        <div class="maps" id="x-maps">${Array.from({ length: 8 }, () => `<canvas width="28" height="28" class="pix"></canvas>`).join("")}</div>
+      </figure>
+      <p class="note" style="margin-top:8px">Left: the picture the network sees. Right: 8 of the 32 patterns its first layer detects.</p>
+      <p class="note" style="margin-top:12px">${(net.nParams / 1000).toFixed(0)}k parameters, trained in PyTorch on ${net.nTrain.toLocaleString()} sketches from Google's Quick, Draw! It's right ${(net.valAcc * 100).toFixed(0)}% of the time on sketches it never saw.</p>`;
     this.xIn = el.querySelector("#x-in");
     this.xMaps = [...el.querySelectorAll("#x-maps canvas")];
   }
 
   updateXray() {
-    if (!this.xIn) return;
-    const g = this.xIn.getContext("2d");
-    if (!this.input) { g.clearRect(0, 0, 28, 28); return; }
-    const img = g.createImageData(28, 28);
-    for (let i = 0; i < 784; i++) {
-      const v = this.input[i] * 255;
-      img.data.set([v, v, v, 255], i * 4);
-    }
-    g.putImageData(img, 0, 0);
-    if (!this.maps) return;
+    if (!this.xIn?.isConnected) return;
+    if (this.input && !this.maps) this.maps = this.app.sketch.predict(this.input, true).maps; // panel just opened
+    const color = ramp(this.app.pal);
+    const paint = (cv, get) => {
+      const g = cv.getContext("2d");
+      const im = g.createImageData(28, 28);
+      for (let i = 0; i < 784; i++) { const [r, gg, b] = color(get(i)); im.data.set([r, gg, b, 255], i * 4); }
+      g.putImageData(im, 0, 0);
+    };
+    paint(this.xIn, (i) => (this.input ? this.input[i] : 0));
     this.xMaps.forEach((cv, c) => {
       let mx = 1e-6;
-      for (let i = 0; i < 784; i++) mx = Math.max(mx, this.maps[i * 8 + c]);
-      const im = cv.getContext("2d").createImageData(28, 28);
-      for (let i = 0; i < 784; i++) {
-        const v = this.maps[i * 8 + c] / mx; // inferno-like ramp
-        im.data.set([255 * Math.min(1, v * 1.6), 255 * Math.max(0, v * 1.4 - 0.4), 255 * Math.max(0, 0.5 - Math.abs(v - 0.3)) * 1.4, 255], i * 4);
-      }
-      cv.getContext("2d").putImageData(im, 0, 0);
+      if (this.maps) for (let i = 0; i < 784; i++) mx = Math.max(mx, this.maps[i * 8 + c]);
+      paint(cv, (i) => (this.maps ? this.maps[i * 8 + c] / mx : 0));
     });
   }
 }

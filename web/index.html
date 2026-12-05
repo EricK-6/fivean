@@ -4,95 +4,126 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HandLab</title>
-  <meta name="description" content="Communicate with your hands: draw in the air or teach your own gestures, and HandLab turns them into captions and speech. Runs entirely in your browser.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%233ca9ff'/%3E%3Ccircle cx='16' cy='16' r='6' fill='white'/%3E%3C/svg%3E">
+  <meta name="description" content="Draw in the air or teach HandLab your own gestures. It writes what you mean on screen and says it out loud. Runs entirely in your browser.">
+  <meta name="theme-color" content="#f3efe7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1916" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect width='26' height='26' rx='6' fill='%23f3efe7'/%3E%3Cpath d='M3.5 21.5c3.6-.6 5.6-4.4 7.4-8.3 1.6-3.3 4.4-6 6.9-4.6 2.6 1.5.2 6.3-3 5.6-2.9-.6-1.3-6.2 3.2-8.4' fill='none' stroke='%232b4bd6' stroke-width='2.3' stroke-linecap='round'/%3E%3Ccircle cx='20.6' cy='5' r='2.4' fill='%232b4bd6'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Start screen -->
+  <!-- ============================================================ start page -->
   <main id="start" class="start">
-    <div class="start-card">
-      <div class="logo big"><span class="mark"></span>HandLab</div>
-      <h1>Communicate with your hands</h1>
-      <p class="lead">Draw in the air, or teach HandLab your own gestures. It turns them into captions and speech.</p>
-      <ul class="features">
-        <li><b>Air Draw</b>: pinch your fingers to draw; a neural network recognizes the sketch.</li>
-        <li><b>Teach It Live</b>: record a gesture, give it a phrase like “I need help”, and HandLab speaks it whenever you make that gesture.</li>
-      </ul>
-      <button id="start-btn" class="btn primary huge">Start camera</button>
-      <p id="start-status" class="muted" role="status" aria-live="polite"></p>
-      <p class="privacy">🔒 Private by design: the video and all AI models run in this browser. Nothing is uploaded.</p>
-    </div>
+    <span class="wordmark" data-mark>HandLab</span>
+
+    <section class="hero">
+      <div>
+        <h1>Say it with your hands.</h1>
+        <p class="lede">Draw in the air, or teach HandLab your own gestures. It writes what you mean on screen and says it out loud.</p>
+        <div class="cta">
+          <button id="start-btn" class="btn btn-ink btn-lg">Turn on camera</button>
+          <span class="privacy" data-lock>Video stays on this device.</span>
+        </div>
+        <p id="start-status" class="start-status" role="status" aria-live="polite"></p>
+      </div>
+      <figure class="hero-art" aria-hidden="true">
+        <svg id="hero-hand" viewBox="-4 -4 108 108"></svg>
+        <p class="hero-word"><span id="hero-word"></span><span class="cursor"></span></p>
+      </figure>
+    </section>
+
+    <section class="modes-intro">
+      <div>
+        <h2>Air Draw</h2>
+        <p>Pinch your thumb and index finger, then draw. HandLab guesses what you drew and says it.</p>
+      </div>
+      <div>
+        <h2>Teach It Live</h2>
+        <p>Show HandLab a gesture and give it a phrase, like “I need help”. Make the gesture later and HandLab says the phrase.</p>
+      </div>
+    </section>
+    <p class="start-foot">Made for laptops with a webcam, in Chrome, Edge or Safari. Nothing is uploaded: the camera and every model run in this browser.</p>
   </main>
 
+  <!-- ============================================================ app -->
   <div id="app" class="app" hidden>
-    <header class="top">
-      <div class="logo"><span class="mark"></span>HandLab</div>
-      <nav id="tabs" class="tabs" role="tablist" aria-label="Demos"></nav>
-      <div class="spacer"></div>
-      <label class="camsel" hidden><span class="sr">Camera</span><select id="camera"></select></label>
-      <button id="voice-btn" class="toggle" aria-pressed="true" title="Speak captions aloud (V)">🔊 <span>Voice on</span></button>
-      <button id="xray-btn" class="toggle" aria-pressed="false" title="Show what the network sees (X)">🧠 Under the hood</button>
-      <button id="help-btn" class="toggle" title="Help (H)">?</button>
+    <header class="bar">
+      <span class="wordmark" data-mark>HandLab</span>
+      <nav id="tabs" class="seg" role="tablist" aria-label="Mode"><span class="seg-thumb" aria-hidden="true"></span></nav>
+      <div class="bar-actions">
+        <label class="camsel" hidden><span class="sr" hidden>Camera</span><select id="camera" aria-label="Camera"></select></label>
+        <button id="voice-btn" class="btn btn-ghost" aria-pressed="true" title="Speak captions out loud (V)"></button>
+        <button id="xray-btn" class="btn btn-ghost" aria-pressed="false" title="See what the networks see (X)"></button>
+        <button id="help-btn" class="btn btn-ghost btn-icon" title="Help (H)" aria-label="Help"></button>
+      </div>
     </header>
 
     <div class="layout">
       <section class="stage-col">
-        <p id="tagline" class="tagline"></p>
         <div id="stage" class="stage">
           <video id="video" playsinline muted></video>
           <canvas id="overlay"></canvas>
-          <div id="banner" class="banner" hidden></div>
           <div id="center" class="center" aria-live="polite"></div>
           <div id="hand-prompt" class="hand-prompt" hidden>
-            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 58c-6-6-12-14-14-20-1-3 2-5 4-3l8 9V12a3 3 0 0 1 6 0v20-24a3 3 0 0 1 6 0v24-20a3 3 0 0 1 6 0v22-16a3 3 0 0 1 6 0v28c0 8-4 12-8 12z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
+            <svg viewBox="-4 -4 108 108" aria-hidden="true" data-hand></svg>
             <p>Raise your hand into view</p>
           </div>
+          <p id="stage-hint" class="stage-hint" hidden></p>
+          <p id="low-light" class="stage-chip" hidden>Low light. Face a lamp or a window.</p>
+          <p id="rec-chip" class="rec-chip" hidden></p>
+          <div id="stage-progress" class="stage-progress" hidden><i></i></div>
         </div>
-        <div class="caption-bar"><span class="cap-label">Caption</span><p id="caption" aria-live="assertive"></p></div>
+
+        <div class="caption">
+          <p id="caption-prev" class="caption-prev"></p>
+          <p id="caption" class="caption-now" aria-live="polite" data-empty="What your hands say appears here."></p>
+          <div class="caption-tools">
+            <span id="speaking" class="speaking" hidden title="Speaking"></span>
+            <button id="show-btn" class="btn btn-ghost btn-icon" title="Show full screen (S)" aria-label="Show caption full screen" hidden></button>
+          </div>
+        </div>
       </section>
 
-      <aside class="side">
-        <section id="xray" class="card xray" hidden>
-          <h2>Under the hood</h2>
-          <ol id="pipeline" class="pipeline"></ol>
-          <p id="x-latency" class="muted small"></p>
+      <aside class="rail">
+        <section id="xray" class="xray" hidden>
+          <h2>How it works</h2>
+          <ol id="pipeline" class="steps"></ol>
           <div id="xray-body"></div>
+          <p id="x-stats" class="note" style="margin-top:14px"></p>
         </section>
         <div id="panel"></div>
       </aside>
     </div>
-
-    <footer class="status">
-      <div id="hints" class="hints"></div>
-      <span id="low-light" class="warn-chip" hidden>Low light: face a lamp or window</span>
-      <span id="status-fps" class="muted"></span>
-      <span id="status-device" class="muted"></span>
-    </footer>
-    <div id="toasts" class="toasts"></div>
+    <div id="toasts" class="toasts" role="status"></div>
   </div>
 
-  <dialog id="help">
-    <h2>How to use HandLab</h2>
+  <!-- full-screen caption for the person you're talking with -->
+  <dialog id="show" class="show" aria-label="Caption">
+    <p id="show-text"></p>
+    <p class="note">Click anywhere or press Esc to go back</p>
+  </dialog>
+
+  <dialog id="help" class="help" aria-labelledby="help-title">
+    <h2 id="help-title">Using HandLab</h2>
     <h3>Air Draw</h3>
     <ul>
-      <li><kbd>Pinch</kbd> thumb and index finger to draw; open them to lift the pen.</li>
-      <li>Hold an <kbd>open palm</kbd> for a second to clear, or press <kbd>C</kbd>. <kbd>Z</kbd> undoes a stroke.</li>
-      <li><kbd>G</kbd> starts a drawing challenge.</li>
+      <li>Pinch your thumb and index finger to draw. Open them to lift the pen.</li>
+      <li>Hold your open palm up for a second to clear. Or press <kbd>C</kbd>. <kbd>Z</kbd> undoes the last stroke.</li>
+      <li><kbd>G</kbd> starts the drawing game: HandLab names something, you draw it.</li>
     </ul>
     <h3>Teach It Live</h3>
     <ul>
-      <li><kbd>N</kbd> records a new gesture: 2 s to get ready, then 4 s of recording.</li>
-      <li>Type the phrase it should say in the list. <kbd>A</kbd> records more examples for the selected gesture.</li>
-      <li>After 2+ gestures the network trains in a few seconds; recognized gestures are captioned and spoken.</li>
+      <li><kbd>N</kbd> teaches a new gesture: get ready for 2 seconds, then hold it for 4.</li>
+      <li>Type the phrase it should say, or pick a suggested one.</li>
+      <li>With two or more gestures, HandLab learns them in a second or two. Then just make the gesture.</li>
     </ul>
-    <h3>Everywhere</h3>
+    <h3>Anywhere</h3>
     <ul>
-      <li><kbd>1</kbd> <kbd>2</kbd> switch demos · <kbd>X</kbd> under the hood · <kbd>V</kbd> voice on/off · <kbd>H</kbd> help</li>
-      <li>Best results: light on your face, hand 40–80 cm from the camera, palm toward it.</li>
+      <li><kbd>1</kbd> and <kbd>2</kbd> switch modes. <kbd>S</kbd> shows the caption full screen. <kbd>V</kbd> turns the voice on or off.</li>
+      <li><kbd>X</kbd> shows how it works. For best results, light your face and keep your hand 40 to 80 cm from the camera.</li>
     </ul>
-    <p class="muted small">Gestures are stored only in this browser. Video never leaves your device.</p>
-    <form method="dialog"><button id="help-close" class="btn primary">Got it</button></form>
+    <form method="dialog"><button class="btn btn-ink">Done</button></form>
   </dialog>
 
   <script type="module" src="js/main.js"></script>

@@ -1,79 +1,72 @@
-// Canvas drawing helpers for the stage overlay.
-import { CONNECTIONS } from "./tracker.js";
+// Drawing on the live stage. Over video we use white, plus one bright blue for
+// whatever is live (a recognized gesture, the pen). Labels are paper and ink.
 
-export const C = {
-  accent: "#3ca9ff", good: "#5adc78", warn: "#ffb43c", bad: "#f05a5a", purple: "#aa78e6",
-  white: "#f5f5f5", muted: "#a0a5aa",
-};
-export const CLASS_COLORS = ["#3ca9ff", "#5adc78", "#ffb43c", "#aa78e6", "#f05a5a", "#50dcdc", "#ff82b4", "#c8dc50"];
-const FINGER_COLORS = ["#ffc85a", "#3ca9ff", "#5adc78", "#aa78e6", "#50dcdc"];
+// MediaPipe's 21-joint hand skeleton (same as HandLandmarker.HAND_CONNECTIONS).
+export const CONNECTIONS = [
+  [0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20],
+];
+const TIPS = new Set([4, 8, 12, 16, 20]);
 
-function fingerOf(a, b) {
-  const ranges = [[1, 4], [5, 8], [9, 12], [13, 16], [17, 20]];
-  for (let f = 0; f < 5; f++) {
-    const [lo, hi] = ranges[f];
-    if ((a >= lo && a <= hi && b >= lo && b <= hi) || (f === 0 && a === 0 && b === 1)) return f;
-  }
-  return -1;
+/** Reads the CSS color tokens so canvas drawings match the page (and its dark mode). */
+export function readPalette() {
+  const s = getComputedStyle(document.documentElement);
+  const v = (n) => s.getPropertyValue(n).trim();
+  return { paper: v("--paper"), paper2: v("--paper-2"), ink: v("--ink"), graphite: v("--graphite"),
+    rule: v("--rule"), blue: v("--blue"), rec: v("--rec"), live: v("--stage-accent") };
 }
 
-/** Glowing skeleton; color=null colors each finger. */
-export function drawHand(ctx, px, color = null, { width = 4, glow = true, joints = true } = {}) {
-  const cols = CONNECTIONS.map(([a, b]) => color ?? (fingerOf(a, b) >= 0 ? FINGER_COLORS[fingerOf(a, b)] : "#c8c8c8"));
+export function drawHand(ctx, px, { color = "rgba(255,255,255,0.9)", width = 3 } = {}) {
   ctx.save();
   ctx.lineCap = "round";
-  if (glow) {
-    ctx.globalAlpha = 0.25;
-    ctx.lineWidth = width * 5;
-    CONNECTIONS.forEach(([a, b], i) => line(ctx, px[a], px[b], cols[i]));
-    ctx.globalAlpha = 1;
-  }
-  ctx.lineWidth = width;
-  CONNECTIONS.forEach(([a, b], i) => line(ctx, px[a], px[b], cols[i]));
-  if (joints) {
-    ctx.fillStyle = "#fff";
-    px.forEach(([x, y], i) => {
-      ctx.beginPath();
-      ctx.arc(x, y, [4, 8, 12, 16, 20].includes(i) ? width + 2.5 : width + 0.5, 0, 2 * Math.PI);
-      ctx.fill();
-    });
-  }
-  ctx.restore();
-}
-
-function line(ctx, p, q, color) {
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 6;
   ctx.strokeStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(p[0], p[1]);
-  ctx.lineTo(q[0], q[1]);
-  ctx.stroke();
-}
-
-export function ring(ctx, x, y, r, frac, color, width = 7) {
-  ctx.save();
   ctx.lineWidth = width;
-  ctx.strokeStyle = "rgba(255,255,255,0.18)";
-  ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
-  if (frac > 0) {
-    ctx.strokeStyle = color;
-    ctx.lineCap = "round";
-    ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, frac)); ctx.stroke();
+  ctx.beginPath();
+  for (const [a, b] of CONNECTIONS) { ctx.moveTo(px[a][0], px[a][1]); ctx.lineTo(px[b][0], px[b][1]); }
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  for (let i = 0; i < px.length; i++) {
+    ctx.beginPath();
+    ctx.arc(px[i][0], px[i][1], TIPS.has(i) ? width + 1.6 : width - 0.2, 0, 2 * Math.PI);
+    ctx.fill();
   }
   ctx.restore();
 }
 
-/** Rounded label "pill" with text, centered at (x, y). */
-export function pill(ctx, text, x, y, { size = 34, color = C.white, bg = "rgba(20,22,26,0.82)" } = {}) {
+/** Progress ring for hold-to-confirm gestures. */
+export function ring(ctx, x, y, r, frac, color, width = 5) {
   ctx.save();
-  ctx.font = `700 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  const w = ctx.measureText(text).width + size * 1.1, h = size * 1.6;
-  ctx.fillStyle = bg;
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(255,255,255,0.25)";
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, Math.max(0, frac))); ctx.stroke();
+  ctx.restore();
+}
+
+/** A paper label with serif ink text, centered at (x, y): how HandLab "speaks" on the stage. */
+export function label(ctx, text, x, y, { size = 30, live = false, liveColor = "#5b78ff" } = {}) {
+  ctx.save();
+  ctx.font = `500 ${size}px Newsreader, Georgia, serif`;
+  const w = ctx.measureText(text).width + size * 1.0;
+  const h = size * 1.55;
+  ctx.shadowColor = "rgba(0,0,0,0.25)";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = "rgba(243,239,231,0.95)";
   roundRect(ctx, x - w / 2, y - h / 2, w, h, h / 2);
   ctx.fill();
-  ctx.fillStyle = color;
+  ctx.shadowBlur = 0;
+  if (live) { // a blue underline marks a confident, live recognition
+    ctx.fillStyle = liveColor;
+    ctx.fillRect(x - w / 2 + h / 2, y + h / 2 - 5, w - h, 2.5);
+  }
+  ctx.fillStyle = "#1d1a16";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, x, y + 1);
+  ctx.fillText(text, x, y + size * 0.04);
   ctx.restore();
 }
 
@@ -87,43 +80,64 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-export class Confetti {
-  constructor() { this.p = []; }
-  burst(x, y, n = 140) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * 2 * Math.PI, s = 250 + Math.random() * 650;
-      this.p.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 380, life: 1 + Math.random() * 0.7,
-        c: CLASS_COLORS[i % CLASS_COLORS.length], r: 4 + Math.random() * 6 });
+/** Ink strokes: white halo for contrast over video, blue ink core. */
+export function drawStrokes(ctx, strokes, ink) {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const [w, color] of [[13, "rgba(255,255,255,0.92)"], [6, ink]]) {
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = w;
+    for (const s of strokes) {
+      if (!s.length) continue;
+      ctx.beginPath();
+      if (s.length === 1) { ctx.arc(s[0][0], s[0][1], w / 2, 0, 2 * Math.PI); ctx.fill(); continue; }
+      ctx.moveTo(s[0][0], s[0][1]);
+      for (let i = 1; i < s.length - 1; i++) { // smooth with midpoints
+        const mx = (s[i][0] + s[i + 1][0]) / 2, my = (s[i][1] + s[i + 1][1]) / 2;
+        ctx.quadraticCurveTo(s[i][0], s[i][1], mx, my);
+      }
+      ctx.lineTo(s[s.length - 1][0], s[s.length - 1][1]);
+      ctx.stroke();
     }
   }
-  draw(ctx, dt) {
-    this.p = this.p.filter((q) => (q.life -= dt) > 0);
-    for (const q of this.p) {
-      q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 950 * dt; q.vx *= 0.985;
-      ctx.fillStyle = q.c;
-      ctx.beginPath(); ctx.arc(q.x, q.y, q.r * Math.min(1, q.life * 2), 0, 2 * Math.PI); ctx.fill();
-    }
-  }
+  ctx.restore();
 }
 
-/** Line chart of training loss (blue) and accuracy (green). */
-export function lossChart(canvas, history) {
+/** Training curve: loss in ink, accuracy in blue. Crisp on high-DPI screens. */
+export function lossChart(canvas, history, pal) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth || 300, H = canvas.clientHeight || 84;
+  if (canvas.width !== W * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; }
   const g = canvas.getContext("2d");
-  const W = canvas.width, H = canvas.height;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
-  g.strokeStyle = "rgba(255,255,255,0.12)";
-  g.strokeRect(0.5, 0.5, W - 1, H - 1);
+  g.strokeStyle = pal.rule;
+  g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();
   if (history.length < 2) return;
   const top = Math.max(...history.map((h) => h.loss), 1e-3);
   const plot = (key, scale, color) => {
-    g.strokeStyle = color; g.lineWidth = 2.5; g.beginPath();
+    g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = "round"; g.beginPath();
     history.forEach((h, i) => {
-      const x = 6 + (i / (history.length - 1)) * (W - 12);
-      const y = H - 6 - (h[key] / scale) * (H - 12);
+      const x = 2 + (i / (history.length - 1)) * (W - 4);
+      const y = H - 4 - (h[key] / scale) * (H - 10);
       i ? g.lineTo(x, y) : g.moveTo(x, y);
     });
     g.stroke();
   };
-  plot("loss", top, C.accent);
-  plot("acc", 1, C.good);
+  plot("loss", top, pal.ink);
+  plot("acc", 1, pal.blue);
+}
+
+/** Map 0..1 to a paper -> blue -> ink ramp, for feature-map pictures. */
+export function ramp(pal) {
+  const hex = (h) => { const n = parseInt(h.replace("#", ""), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const [a, b, c] = [hex(pal.paper2), hex(pal.blue), hex(pal.ink)];
+  return (v) => {
+    v = Math.max(0, Math.min(1, v));
+    const [p, q, t] = v < 0.6 ? [a, b, v / 0.6] : [b, c, (v - 0.6) / 0.4];
+    return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  };
 }

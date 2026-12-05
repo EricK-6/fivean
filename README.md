@@ -13,9 +13,13 @@ your device.
 | **Air Draw** | Pinch to draw in the air; the app guesses the sketch, captions it and says it. Press G for a timed challenge. | CNN trained in PyTorch on 312k Google Quick, Draw! sketches (26 classes, 95.3% validation accuracy), exported to TensorFlow.js. |
 | **Teach It Live** | Record your own gestures and name each with a phrase ("I need help", "Water"). Whenever you make a gesture, the phrase is captioned and spoken. | A 65k-parameter neural network trained from scratch in the browser, in about a second, on the frames you recorded. Gestures are saved in your browser. |
 
-- **Private:** video and all models stay in the browser. Nothing is uploaded.
+- **Captions first:** whatever your hands say appears as a large caption under the camera and is spoken aloud. Press **S** to show it full screen to the person you're talking with.
+- **Private:** video and all models stay in the browser. Fonts and libraries are bundled, so the page makes no third-party requests.
 - **No install:** open the link and allow the camera.
-- **Under the hood** (X): see the pipeline, the 28×28 image the CNN sees, its feature maps and the live training curve.
+- **How it works** (X): see the steps, the 28×28 picture the CNN sees, its feature maps and the live training curve.
+
+Design: warm paper and ink with one ballpoint-blue accent for anything live, set in Newsreader (captions, headings)
+and Instrument Sans (interface). It follows your system's light or dark mode and respects reduced motion.
 
 The web app is plain HTML/JavaScript with no build step. It lives in [`web/`](web), and
 GitHub Actions publishes it to GitHub Pages on every push to `main`. To run it locally:
