@@ -40,7 +40,7 @@ class App {
     this.canvas = $("#overlay");
     this.ctx = this.canvas.getContext("2d");
     this.hands = [];
-    this.voice = store.get("handlab.voice", true);
+    this.voice = store.get("fivean.voice", true);
     this.xray = false;
     this.modeIdx = 0;
     this.noHandT = 0;
@@ -61,7 +61,7 @@ class App {
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: "Unsupported" });
       say("Waiting for camera permission…");
-      await this.openCamera(store.get("handlab.camera", null));
+      await this.openCamera(store.get("fivean.camera", null));
       say("Loading hand tracking. The first time takes a few seconds…");
       const [tf, { Tracker }, { SketchNet }] = await Promise.all([
         import("../vendor/tf.fesm.min.js"), import("./tracker.js"), import("./sketchnet.js")]);
@@ -74,7 +74,7 @@ class App {
       this.renderTabs();
       $("#start").hidden = true;
       $("#app").hidden = false;
-      this.switchMode(store.get("handlab.mode", 0), true);
+      this.switchMode(store.get("fivean.mode", 0), true);
       await this.listCameras();
       requestAnimationFrame((t) => this.loop(t));
     } catch (e) {
@@ -128,7 +128,7 @@ class App {
     sel.innerHTML = cams.map((c, i) => `<option value="${c.deviceId}" ${c.deviceId === current ? "selected" : ""}>${c.label || `Camera ${i + 1}`}</option>`).join("");
     sel.parentElement.hidden = cams.length < 2;
     // Prefer the laptop's own camera over a phone (Continuity Camera) unless the user picked one.
-    if (!store.get("handlab.camera", null) && cams.length > 1) {
+    if (!store.get("fivean.camera", null) && cams.length > 1) {
       const builtIn = cams.find((c) => /facetime|built-in|integrated/i.test(c.label));
       if (builtIn && builtIn.deviceId !== current) {
         await this.openCamera(builtIn.deviceId);
@@ -190,7 +190,7 @@ class App {
     if (!first && i === this.modeIdx) return;
     if (!first) this.mode.unmount?.();
     this.modeIdx = i;
-    store.set("handlab.mode", i);
+    store.set("fivean.mode", i);
     this.center(null);
     this.recording(false);
     this.progress(null);
@@ -289,7 +289,7 @@ class App {
     syncVoice();
     vb.onclick = () => {
       this.voice = !this.voice;
-      store.set("handlab.voice", this.voice);
+      store.set("fivean.voice", this.voice);
       syncVoice();
       if (!this.voice) { speechSynthesis?.cancel(); $("#speaking").hidden = true; }
     };
@@ -301,7 +301,7 @@ class App {
     $("#show-btn").onclick = () => this.showCaption();
     $("#speaking").innerHTML = icons.speaking;
     $("#show").onclick = () => $("#show").close();
-    $("#camera").onchange = async (e) => { store.set("handlab.camera", e.target.value); await this.openCamera(e.target.value); };
+    $("#camera").onchange = async (e) => { store.set("fivean.camera", e.target.value); await this.openCamera(e.target.value); };
     addEventListener("resize", () => this.modes && this.placeThumb());
 
     document.addEventListener("keydown", (e) => {
@@ -321,5 +321,19 @@ class App {
   }
 }
 
+// Before the rename, settings and taught gestures were saved under "handlab.*".
+// Storage is shared across the whole github.io site, so carry them over once.
+function migrateStorage() {
+  try {
+    for (const key of ["teach.v1", "voice", "camera", "mode"]) {
+      const old = localStorage.getItem(`handlab.${key}`);
+      if (old === null) continue;
+      if (localStorage.getItem(`fivean.${key}`) === null) localStorage.setItem(`fivean.${key}`, old);
+      localStorage.removeItem(`handlab.${key}`);
+    }
+  } catch { /* storage blocked: nothing to carry over */ }
+}
+
+migrateStorage();
 startPage();
-window.handlab = new App();
+window.fivean = new App();

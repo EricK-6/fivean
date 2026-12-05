@@ -1,4 +1,4 @@
-// Hand-pose features, identical to the Python app (handlab/features.py):
+// Hand-pose features, identical to the Python app (fivean/features.py):
 // wrist at origin, scaled by palm size, left hands mirrored to look like right hands.
 export const N_LM = 21;
 export const FEAT = 63;

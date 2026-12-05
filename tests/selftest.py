@@ -17,10 +17,10 @@ sys.path.insert(0, ROOT)
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 
-from handlab.app import App  # noqa: E402
-from handlab.config import DATA  # noqa: E402
-from handlab.modes.draw import rasterize  # noqa: E402
-from handlab.modes.rps import MOVES  # noqa: E402
+from fivean.app import App  # noqa: E402
+from fivean.config import DATA  # noqa: E402
+from fivean.modes.draw import rasterize  # noqa: E402
+from fivean.modes.rps import MOVES  # noqa: E402
 
 BLANK = np.full((720, 1280, 3), 90, np.uint8)
 RESULTS = []

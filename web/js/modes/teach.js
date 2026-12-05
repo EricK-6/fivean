@@ -11,7 +11,7 @@ const MAX_GESTURES = 8;
 const CONF = 0.75;        // confidence needed to show and speak a gesture
 const SPEAK_HOLD = 0.7;   // seconds a gesture must be steady before it is spoken
 const PHRASES = ["Hello", "Yes", "No", "Thank you", "Please", "I need help", "Water", "Bathroom", "Stop", "Goodbye"];
-const STORE = "handlab.teach.v1";
+const STORE = "fivean.teach.v1";
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 export class TeachMode {

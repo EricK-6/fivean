@@ -9,8 +9,8 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from handlab.asl import train_asl  # noqa: E402
-from handlab.config import ASL_MODEL  # noqa: E402
+from fivean.asl import train_asl  # noqa: E402
+from fivean.config import ASL_MODEL  # noqa: E402
 
 
 def main():

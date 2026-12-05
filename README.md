@@ -4,7 +4,7 @@ Communicate with your hands: fivean turns air drawings and your own gestures int
 captions and speech, using computer vision and neural networks that run entirely on
 your device.
 
-**Try it in your browser: https://erick-6.github.io/handlab/** (laptop with a webcam; Chrome, Edge or Safari)
+**Try it in your browser: https://erick-6.github.io/fivean/** (laptop with a webcam; Chrome, Edge or Safari)
 
 ## Web app
 
@@ -135,7 +135,7 @@ camera ─► MediaPipe hand landmarker ─► 21 joints (x,y,z)
 ```
 
 ```
-handlab/
+fivean/
   app.py        main loop, camera thread, tabs, X-ray panel, help
   tracker.py    MediaPipe wrapper -> Hand objects (pixels, features, finger states, pinch)
   features.py   pose normalization + augmentation
@@ -155,7 +155,7 @@ tests/          selftest.py (headless end-to-end test, no camera needed)
 .venv.nosync/bin/python tools/extract_asl_landmarks.py   # needs data.nosync/raw/*.parquet (see below)
 .venv.nosync/bin/python train/train_asl.py               # ~30 s
 .venv.nosync/bin/python train/train_sketch.py            # downloads ~245 MB, ~10 min on M-series GPU
-.venv.nosync/bin/python tests/selftest.py --shots /tmp/handlab_shots
+.venv.nosync/bin/python tests/selftest.py --shots /tmp/fivean_shots
 ```
 
 ASL photo sources (Hugging Face): `Marxulia/asl_sign_languages_alphabets_v03` and

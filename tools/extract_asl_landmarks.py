@@ -18,8 +18,8 @@ import mediapipe as mp  # noqa: E402
 from mediapipe.tasks.python import BaseOptions  # noqa: E402
 from mediapipe.tasks.python.vision import HandLandmarker, HandLandmarkerOptions  # noqa: E402
 
-from handlab.features import normalize  # noqa: E402
-from handlab.config import ASL_PUBLIC_DATA, DATA, LETTERS  # noqa: E402
+from fivean.features import normalize  # noqa: E402
+from fivean.config import ASL_PUBLIC_DATA, DATA, LETTERS  # noqa: E402
 
 SOURCES = {
     # name: (parquet path, label-index -> letter)

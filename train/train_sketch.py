@@ -19,8 +19,8 @@ import torch.nn.functional as F
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from handlab.config import DATA, SKETCH_CLASSES, SKETCH_MODEL  # noqa: E402
-from handlab.models import SketchCNN, pick_device  # noqa: E402
+from fivean.config import DATA, SKETCH_CLASSES, SKETCH_MODEL  # noqa: E402
+from fivean.models import SketchCNN, pick_device  # noqa: E402
 
 URL = "https://storage.googleapis.com/quickdraw_dataset/full/numpy_bitmap/{}.npy"
 CACHE = os.path.join(DATA, "quickdraw")

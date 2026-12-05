@@ -15,8 +15,8 @@ import torch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from handlab.config import SKETCH_MODEL  # noqa: E402
-from handlab.models import SketchCNN  # noqa: E402
+from fivean.config import SKETCH_MODEL  # noqa: E402
+from fivean.models import SketchCNN  # noqa: E402
 
 OUT = os.path.join(ROOT, "web", "models")
 

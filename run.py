@@ -26,8 +26,8 @@ def main():
                     help="1 sign language, 2 teach it live, 3 air draw, 4 rock paper scissors")
     args = ap.parse_args()
 
-    from handlab.app import App, list_cameras, pick_camera
-    from handlab.config import HAND_MODEL
+    from fivean.app import App, list_cameras, pick_camera
+    from fivean.config import HAND_MODEL
     if args.list_cameras:
         for i, (name, kind) in enumerate(list_cameras()):
             print(f"  --camera {i}   {name}   ({kind.replace('AVCaptureDeviceType', '')})")
